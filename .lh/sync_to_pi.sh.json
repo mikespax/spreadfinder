@@ -1,0 +1,34 @@
+{
+    "sourceFile": "sync_to_pi.sh",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 4,
+            "patches": [
+                {
+                    "date": 1720171178975,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1720171336884,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,2 +1,2 @@\n #!/bin/bash\n-rsync -avz --exclude='venv' --exclude='__pycache__' --exclude='*.pyc' ~/options/ pi@192.168.1.54:~/working_csv_4/\n\\ No newline at end of file\n+rsync -avz --exclude='venv' --exclude='__pycache__' --exclude='*.pyc' --exclude='watchlist.csv' ~/options/ pi@192.168.1.54:~/working_csv_4/\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1720171767758,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,2 +1,8 @@\n #!/bin/bash\n-rsync -avz --exclude='venv' --exclude='__pycache__' --exclude='*.pyc' --exclude='watchlist.csv' ~/options/ pi@192.168.1.54:~/working_csv_4/\n\\ No newline at end of file\n+rsync -avz --exclude='venv' \\\n+           --exclude='__pycache__' \\\n+           --exclude='*.pyc' \\\n+           --exclude='watchlist.csv' \\\n+           --exclude='.git' \\\n+           --exclude='.gitignore' \\\n+           ~/options/ pi@192.168.1.54:~/working_csv_4/\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1720280073790,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -4,5 +4,5 @@\n            --exclude='*.pyc' \\\n            --exclude='watchlist.csv' \\\n            --exclude='.git' \\\n            --exclude='.gitignore' \\\n-           ~/options/ pi@192.168.1.54:~/working_csv_4/\n\\ No newline at end of file\n+           ~/options/ pi@192.168.1.54:~/options/\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1720295564915,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -4,5 +4,8 @@\n            --exclude='*.pyc' \\\n            --exclude='watchlist.csv' \\\n            --exclude='.git' \\\n            --exclude='.gitignore' \\\n+           --exclude='instance' \\\n+           --exclude='.lh' \\\n+           --exclude='local_cache.json' \\\n            ~/options/ pi@192.168.1.54:~/options/\n\\ No newline at end of file\n"
+                }
+            ],
+            "date": 1720171178975,
+            "name": "Commit-0",
+            "content": "#!/bin/bash\nrsync -avz --exclude='venv' --exclude='__pycache__' --exclude='*.pyc' ~/options/ pi@192.168.1.54:~/working_csv_4/"
+        }
+    ]
+}

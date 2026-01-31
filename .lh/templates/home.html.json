@@ -1,0 +1,34 @@
+{
+    "sourceFile": "templates/home.html",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 4,
+            "patches": [
+                {
+                    "date": 1719928154569,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1719928483559,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -40,8 +40,10 @@\n         <p>Market Status: <span id=\"market-status\" style=\"color: {% if market_status == 'Open' %}green{% else %}red{% endif %};\">{{ market_status }}</span></p>\n         <p><span id=\"time-diff\">{{ time_diff }}</span> {{ status_text }}</p>\n         <p>Tokens Remaining: {{ tokens_remaining }}</p>\n         <p>Time until reset: {{ reset_time }}</p>\n+        <span id=\"time-diff\" data-target-time=\"{{ target_time_iso }}\">{{ time_diff }}</span>\n+\n     </div>\n     <script src=\"{{ url_for('static', filename='main.js') }}\"></script>\n     <script src=\"{{ url_for('static', filename='utils.js') }}\"></script>\n </body>\n"
+                },
+                {
+                    "date": 1719928530942,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -40,10 +40,9 @@\n         <p>Market Status: <span id=\"market-status\" style=\"color: {% if market_status == 'Open' %}green{% else %}red{% endif %};\">{{ market_status }}</span></p>\n         <p><span id=\"time-diff\">{{ time_diff }}</span> {{ status_text }}</p>\n         <p>Tokens Remaining: {{ tokens_remaining }}</p>\n         <p>Time until reset: {{ reset_time }}</p>\n-        <span id=\"time-diff\" data-target-time=\"{{ target_time_iso }}\">{{ time_diff }}</span>\n-\n+        \n     </div>\n     <script src=\"{{ url_for('static', filename='main.js') }}\"></script>\n     <script src=\"{{ url_for('static', filename='utils.js') }}\"></script>\n </body>\n"
+                },
+                {
+                    "date": 1719931598215,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -39,9 +39,9 @@\n     <div id=\"market-info\">\n         <p>Market Status: <span id=\"market-status\" style=\"color: {% if market_status == 'Open' %}green{% else %}red{% endif %};\">{{ market_status }}</span></p>\n         <p><span id=\"time-diff\">{{ time_diff }}</span> {{ status_text }}</p>\n         <p>Tokens Remaining: {{ tokens_remaining }}</p>\n-        <p>Time until reset: {{ reset_time }}</p>\n+        <p>Time until reset: <span id=\"reset-timer\">{{ reset_time }}</span></p>\n         \n     </div>\n     <script src=\"{{ url_for('static', filename='main.js') }}\"></script>\n     <script src=\"{{ url_for('static', filename='utils.js') }}\"></script>\n"
+                },
+                {
+                    "date": 1720378312619,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -44,6 +44,12 @@\n         \n     </div>\n     <script src=\"{{ url_for('static', filename='main.js') }}\"></script>\n     <script src=\"{{ url_for('static', filename='utils.js') }}\"></script>\n+    <script>\n+        document.addEventListener('DOMContentLoaded', function() {\n+            initMarketInfo();\n+        });\n+    </script>\n+    \n </body>\n </html>\n"
+                }
+            ],
+            "date": 1719928154568,
+            "name": "Commit-0",
+            "content": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Credit Spread Scanner</title>\n    <link rel=\"stylesheet\" href=\"{{ url_for('static', filename='styles.css') }}\">\n    <style>\n        body {\n            font-family: monospace;\n            max-width: 800px;\n            margin: 0 auto;\n        }\n        h1 { text-align: center; }\n    </style>    \n</head>\n<body>\n    <h1>Options Analysis Tool</h1>\n    <pre>\n<span class=\"plants\">    _(_)_                          wWWWw   _</span>\n<span class=\"plants\">    (o o)                         (___) |_|</span>\n<span class=\"plants\">   /\\\\/ V \\\\                       ////^\\\\\\ </span>\n<span class=\"fox\">   />  (^)  <                    (o o)</span>\n<span class=\"fox\">  /   _/ \\_   \\                  ( V )</span>\n<span class=\"fox\"> /  _/     \\_  \\                 // \\\\</span>\n<span class=\"fox\">(  /   $ $   \\  )               /(   )\\</span>\n<span class=\"fox\"> \\/   \\___/   \\/               /  \\ /  \\</span>\n<span class=\"fox\">     Trade Wisely!              \\_______/</span>\n<span class=\"plants\">  / \\   / \\   / \\             // ^ \\\\</span>\n<span class=\"plants\"> /   \\ /   \\ /   \\           (/   \\)</span>\n    </pre>\n    <div class=\"content\">\n        <p>Welcome to the Options Analysis Tool! Our friendly trading fox is here to help you analyze options data, calculate various metrics, and manage a watchlist of potential trades.</p>\n        <ul>\n            <li><a href=\"{{ url_for('research.research') }}\">Scanner</a> - Scan and analyze options for multiple tickers</li>\n            <li><a href=\"{{ url_for('watchlist.watchlist') }}\">Watchlist</a> - View and manage your watchlist of potential trades</li>\n        </ul>\n    </div>\n    <div id=\"market-info\">\n        <p>Market Status: <span id=\"market-status\" style=\"color: {% if market_status == 'Open' %}green{% else %}red{% endif %};\">{{ market_status }}</span></p>\n        <p><span id=\"time-diff\">{{ time_diff }}</span> {{ status_text }}</p>\n        <p>Tokens Remaining: {{ tokens_remaining }}</p>\n        <p>Time until reset: {{ reset_time }}</p>\n    </div>\n    <script src=\"{{ url_for('static', filename='main.js') }}\"></script>\n    <script src=\"{{ url_for('static', filename='utils.js') }}\"></script>\n</body>\n</html>\n"
+        }
+    ]
+}

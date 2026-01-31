@@ -1,0 +1,22 @@
+{
+    "sourceFile": "utils/string_utils.py",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1720294123956,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1720363797586,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,12 @@\n+def price_to_float(price_str):\n+    if isinstance(price_str, (int, float)):\n+        return float(price_str)\n+    if isinstance(price_str, str):\n+        return float(price_str.replace('$', '').replace(',', '').replace('%', ''))\n+    raise ValueError(f\"Unable to convert {price_str} to float\")\n+    \n+def debug_log(message):\n+    # Remove API token from the message\n+    message = message.replace(current_app.config['API_KEY'], '[API_KEY]')\n+    current_app.logger.debug(message)\n+    socketio.emit('debug', {'message': message})\n\\ No newline at end of file\n"
+                }
+            ],
+            "date": 1720294123956,
+            "name": "Commit-0",
+            "content": "def price_to_float(price_str):\n    if isinstance(price_str, (int, float)):\n        return float(price_str)\n    if isinstance(price_str, str):\n        return float(price_str.replace('$', '').replace(',', '').replace('%', ''))\n    raise ValueError(f\"Unable to convert {price_str} to float\")\n"
+        }
+    ]
+}

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credit Spread Scanner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <style>
+        body {
+            font-family: monospace;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 { text-align: center; }
+    </style>    
+</head>
+<body>
+    <h1>Options Analysis Tool</h1>
+    <pre>
+<span class="plants">    _(_)_                          wWWWw   _</span>
+<span class="plants">    (o o)                         (___) |_|</span>
+<span class="plants">   /\\/ V \\                       ////^\\\ </span>
+<span class="fox">   />  (^)  <                    (o o)</span>
+<span class="fox">  /   _/ \_   \                  ( V )</span>
+<span class="fox"> /  _/     \_  \                 // \\</span>
+<span class="fox">(  /   $ $   \  )               /(   )\</span>
+<span class="fox"> \/   \___/   \/               /  \ /  \</span>
+<span class="fox">     Trade Wisely!              \_______/</span>
+<span class="plants">  / \   / \   / \             // ^ \\</span>
+<span class="plants"> /   \ /   \ /   \           (/   \)</span>
+    </pre>
+    <div class="content">
+        <p>Welcome to the Options Analysis Tool! Our friendly trading fox is here to help you analyze options data, calculate various metrics, and manage a watchlist of potential trades.</p>
+        <ul>
+            <li><a href="{{ url_for('research.research') }}">Scanner</a> - Scan and analyze options for multiple tickers</li>
+            <li><a href="{{ url_for('watchlist.watchlist') }}">Watchlist</a> - View and manage your watchlist of potential trades</li>
+        </ul>
+    </div>
+    <div id="market-info">
+        <p>Market Status: <span id="market-status" style="color: {% if market_status == 'Open' %}green{% else %}red{% endif %};">{{ market_status }}</span></p>
+        <p><span id="time-diff">{{ time_diff }}</span> {{ status_text }}</p>
+        <p>Tokens Remaining: {{ tokens_remaining }}</p>        
+    </div>
+    <script src="{{ url_for('static', filename='main.js') }}"></script>
+    <script src="{{ url_for('static', filename='utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='auto_fetch.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            initMarketInfo();
+        });
+    </script>
+    
+</body>
+</html>

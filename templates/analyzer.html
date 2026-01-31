@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research and Analyze</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background-color: #121212;
+            color: #e0e0e0;
+        }
+        h1, h2 {
+            color: #ffffff;
+        }
+        .usage-tip {
+            background-color: #2c2c2c;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #4CAF50;
+        }
+        
+        .usage-tip p {
+            margin: 0;
+            font-size: 0.9em;
+            line-height: 1.5;
+        }
+        form {
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.1);
+        }
+        label {
+            display: inline-block;
+            margin-bottom: 5px;
+        }
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #333;
+            border-radius: 4px;
+            background-color: #2c2c2c;
+            color: #e0e0e0;
+        }
+        input[type="checkbox"] {
+            margin-right: 5px;
+        }
+        #submit-button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        #submit-button:hover {
+            background-color: #45a049;
+        }
+        #submit-button:disabled {
+            background-color: #ff6666;
+            cursor: not-allowed;
+        }
+        #results-container {
+            margin-top: 20px;
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.1);
+        }
+        #results-link {
+            color: #4CAF50;
+            text-decoration: none;
+        }
+        #results-link:hover {
+            text-decoration: underline;
+        }
+        
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(18, 18, 18, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        #loading-content {
+            text-align: center;
+        }
+        #loading img {
+            width: 80%;
+            max-width: 500px;
+            height: auto;
+        }
+        #loading-image {
+            width: 100vw;
+            height: 100vh;
+            background-image: url('https://cdn.shopify.com/s/files/1/0056/8056/2210/files/XOsX.gif?v=1724258544');
+            background-position: center;
+            background-repeat: no-repeat;
+            background-size: contain;
+        }
+        #loading p {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 1.2em;
+            color: #ffffff;
+            background-color: rgba(18, 18, 18, 0.7);
+            padding: 10px 0;
+            margin: 0;
+        }
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .grid-item {
+            background-color: #2c2c2c;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        
+        .checkbox-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .input-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        
+        .input-row input[type="text"] {
+            width: 48%;
+        }
+    </style>
+</head>
+<body>
+    <h1>Research and Analyze</h1>
+    <div class="usage-tip">
+        <p><strong>Usage Tip:</strong> For best results, start with broad searches (without AI analysis) to identify potential trades. 
+        Review the results table and adjust filters to narrow down to a manageable number of trades. 
+        Only enable "Use AI" when you have a small set of trades to analyze, as AI processing adds significant time 
+        (several minutes depending on the number of trades). <br>
+
+        broad<br>
+        --limit 20 --side call --min_pop 90.0 --min_ror 9.0 --max_ror 50.0 --min_ev -15.0 --min_score 2 --category TECH 100 ETF --leaderboard --exp '2025-06-20'<br>
+        narrow<br>
+        --limit 20 --side call --min_pop 90 --min_ror 9 --max_ror 50.0 --max_pop 99 --min_ev -15.0 --min_score 2 --min_ev 0.01 --manual_tickers UAL DELL TSLA ENPH IONQ --all --exp '2025-06-20'
+    
+    
+    </p>
+    </div>
+    <form id="analysis-form">
+        <div class="grid-container">
+            <div class="grid-item">
+                <label for="side">Option Type:</label>
+                <select id="side" name="side">
+                    <option value="both">Both</option>
+                    <option value="call">Calls</option>
+                    <option value="put">Puts</option>
+                </select>
+            </div>
+            <div class="grid-item">
+                <label for="limit">Max # of Results:</label>
+                <input type="number" id="limit" name="limit" value="5">
+            </div>
+            <div class="grid-item">
+                <label for="min_pop">Min POP:</label>
+                <input type="number" id="min_pop" name="min_pop" value="25">
+            </div>
+            <div class="grid-item">
+                <label for="max_pop">Max POP:</label>
+                <input type="number" id="max_pop" name="max_pop" value="99">
+            </div>
+            <div class="grid-item">
+                <label for="min_ror">Min ROR:</label>
+                <input type="number" id="min_ror" name="min_ror" value="1">
+            </div>
+            <div class="grid-item">
+                <label for="max_ror">Max ROR:</label>
+                <input type="number" id="max_ror" name="max_ror" value="50">
+            </div>
+            <div class="grid-item">
+                <label for="min_ev">Min EV:</label>
+                <input type="number" id="min_ev" name="min_ev" value="-5" step="0.01">
+            </div>
+            <div class="grid-item">
+                <label for="min_score">Min Score:</label>
+                <input type="number" id="min_score" name="min_score" value="6">
+            </div>
+            <div class="grid-item">
+                <label for="exp">Expiration: [default range is two weeks]</label>
+                <input type="text" id="exp" name="exp" placeholder="YYYY-MM-DD:YYYY-MM-DD">
+            </div>
+        </div>
+
+        <div class="checkbox-container">
+            <label><input type="checkbox" id="ai" name="ai" value="true"> Perform AI Analysis - slow</label>
+            <label><input type="checkbox" id="er" name="er" value="true"> Tickers w/ upcoming ER</label>
+            <label><input type="checkbox" id="trending" name="trending" value="true"> Include trending tickers</label>
+            <label><input type="checkbox" id="leaderboard" name="leaderboard" value="true"> Include leaderboard tickers - slow</label>
+        <!--<label><input type="checkbox" id="exclude" name="exclude" value="true"> Exclude recent past ER</label>-->
+            <label><input type="checkbox" id="all" name="all" value="true"> Include all trades in main table</label>
+            <label><input type="checkbox" id="all_columns" name="all_columns" value="true"> Show All Columns</label>
+        </div>
+
+        <div class="input-row">
+            <input type="text" id="manual_tickers" name="manual_tickers" placeholder="Add Tickers" value="MSTR SMCI">
+            <input type="text" id="ex" name="ex" placeholder="Exclude Tickers: SPY QQQ">
+        </div>
+
+        <div class="input-row" style="margin-bottom: 20px;">
+            <input type="text" id="command_override" name="command_override" placeholder="Command Line Override (e.g., --limit 20 --side both --min_pop 95.0)" style="width: 100%;">
+        </div>
+
+        <input type="submit" id="submit-button" value="Run Analysis">
+    </form>
+    
+    <div id="loading" style="display: none;">
+        <div id="loading-content">
+            <div id="loading-image"></div>
+            <p>Processing your request. This may take several minutes.</p>
+        </div>
+    </div>
+    
+    <div id="results-container" style="display: none;">
+        <h2>Analysis Results</h2>
+        <p>Your results are ready. <a id="results-link" href="#" target="_blank">Click here to view the results</a> For best results, view on a desktop or laptop computer.</p>
+    </div>
+    
+   <script>
+        document.getElementById('analysis-form').onsubmit = function(e) {
+            e.preventDefault();
+            var submitButton = document.getElementById('submit-button');
+            var loadingDiv = document.getElementById('loading');
+            var resultsContainer = document.getElementById('results-container');
+            var resultsLink = document.getElementById('results-link');
+            
+            submitButton.disabled = true;
+            loadingDiv.style.display = 'block';
+            resultsContainer.style.display = 'none';
+            resultsLink.href = '#';
+            
+            // Create a new FormData object from the form
+            var formData = new FormData(this);
+            
+            // Add the side parameter
+            formData.append('side', document.getElementById('side').value);
+
+            // Check for command line override
+            var commandOverride = document.getElementById('command_override').value.trim();
+            if (commandOverride) {
+                formData.append('command_override', commandOverride);
+            }
+
+            fetch("{{ url_for('analyzer.analyzer') }}", {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.job_id) {
+                    checkStatus(data.job_id);
+                } else if (data.error) {
+                    throw new Error(data.error);
+                } else {
+                    throw new Error('Unexpected response from server');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while starting the analysis: ' + error.message);
+                submitButton.disabled = false;
+                loadingDiv.style.display = 'none';
+            });
+        };
+
+        function checkStatus(jobId) {
+            fetch(`{{ url_for('analyzer.check_status', job_id='') }}${jobId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'completed') {
+                    // Open the results in a new window
+                    window.open(data.file_url, '_blank');
+                    
+                    // Update the UI
+                    document.getElementById('results-link').href = data.file_url;
+                    document.getElementById('results-container').style.display = 'block';
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('submit-button').disabled = false;
+                } else if (data.status === 'failed') {
+                    throw new Error(data.error || 'Analysis failed');
+                } else if (data.status === 'running') {
+                    setTimeout(() => checkStatus(jobId), 5000);  // Check again after 5 seconds
+                } else {
+                    throw new Error('Unknown job status');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while checking the analysis status: ' + error.message);
+                document.getElementById('submit-button').disabled = false;
+                document.getElementById('loading').style.display = 'none';
+            });
+        }
+    </script>
+</body>
+</html>

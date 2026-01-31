@@ -1,0 +1,110 @@
+{
+    "sourceFile": "app.py",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 23,
+            "patches": [
+                {
+                    "date": 1719908545822,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1719911113007,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -4,17 +4,20 @@\n from config import config\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n-\n from models import db\n+from flask_caching import Cache\n \n+cache = Cache(config={'CACHE_TYPE': 'simple'})\n+\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n \n     db.init_app(app)\n+    cache.init_app(app)\n \n     @event.listens_for(Engine, \"connect\")\n     def set_sqlite_pragma(dbapi_connection, connection_record):\n         if isinstance(dbapi_connection, SQLite3Connection):\n"
+                },
+                {
+                    "date": 1719913188309,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,9 +5,8 @@\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n-from flask_caching import Cache\n \n cache = Cache(config={'CACHE_TYPE': 'simple'})\n \n def create_app(config_name):\n@@ -15,9 +14,8 @@\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n \n     db.init_app(app)\n-    cache.init_app(app)\n \n     @event.listens_for(Engine, \"connect\")\n     def set_sqlite_pragma(dbapi_connection, connection_record):\n         if isinstance(dbapi_connection, SQLite3Connection):\n"
+                },
+                {
+                    "date": 1719913314617,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -6,10 +6,8 @@\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n \n-cache = Cache(config={'CACHE_TYPE': 'simple'})\n-\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n"
+                },
+                {
+                    "date": 1719928799746,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,15 +5,19 @@\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n+from datetime import datetime\n \n+cache = Cache(config={'CACHE_TYPE': 'simple'})\n+\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n \n     db.init_app(app)\n+    cache.init_app(app)\n \n     @event.listens_for(Engine, \"connect\")\n     def set_sqlite_pragma(dbapi_connection, connection_record):\n         if isinstance(dbapi_connection, SQLite3Connection):\n"
+                },
+                {
+                    "date": 1719928819703,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -28,8 +28,10 @@\n     from routes import home_bp, research_bp, watchlist_bp\n     app.register_blueprint(home_bp)\n     app.register_blueprint(research_bp)\n     app.register_blueprint(watchlist_bp)\n+    from .watchlist import watchlist_bp\n+    app.register_blueprint(watchlist_bp)\n \n     @app.before_request\n     def before_request():\n         from routes.watchlist import update_common_data\n"
+                },
+                {
+                    "date": 1719928852046,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -7,10 +7,8 @@\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n from datetime import datetime\n \n-cache = Cache(config={'CACHE_TYPE': 'simple'})\n-\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n"
+                },
+                {
+                    "date": 1719928869530,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -6,8 +6,9 @@\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n from datetime import datetime\n+from flask_caching import Cache\n \n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n"
+                },
+                {
+                    "date": 1719928881172,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -6,9 +6,9 @@\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n from datetime import datetime\n-from flask_caching import Cache\n+from flask_caching import cache\n \n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n"
+                },
+                {
+                    "date": 1719928900186,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -6,17 +6,15 @@\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n from datetime import datetime\n-from flask_caching import cache\n \n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n \n     db.init_app(app)\n-    cache.init_app(app)\n \n     @event.listens_for(Engine, \"connect\")\n     def set_sqlite_pragma(dbapi_connection, connection_record):\n         if isinstance(dbapi_connection, SQLite3Connection):\n"
+                },
+                {
+                    "date": 1719928921486,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -25,9 +25,8 @@\n     from routes import home_bp, research_bp, watchlist_bp\n     app.register_blueprint(home_bp)\n     app.register_blueprint(research_bp)\n     app.register_blueprint(watchlist_bp)\n-    from .watchlist import watchlist_bp\n     app.register_blueprint(watchlist_bp)\n \n     @app.before_request\n     def before_request():\n"
+                },
+                {
+                    "date": 1719928936019,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -25,10 +25,9 @@\n     from routes import home_bp, research_bp, watchlist_bp\n     app.register_blueprint(home_bp)\n     app.register_blueprint(research_bp)\n     app.register_blueprint(watchlist_bp)\n-    app.register_blueprint(watchlist_bp)\n-\n+    \n     @app.before_request\n     def before_request():\n         from routes.watchlist import update_common_data\n         update_common_data()\n"
+                },
+                {
+                    "date": 1719928981617,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,9 +5,8 @@\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n-from datetime import datetime\n \n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n"
+                },
+                {
+                    "date": 1719929153107,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,8 +5,9 @@\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n+from datetime import datetime\n \n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n@@ -20,8 +21,19 @@\n             cursor = dbapi_connection.cursor()\n             cursor.execute(\"PRAGMA foreign_keys=ON;\")\n             cursor.close()\n \n+    @app.template_filter('datetime')\n+    def format_datetime(value, format='%Y-%m-%d'):\n+        if value is None:\n+            return \"\"\n+        if isinstance(value, str):\n+            try:\n+                value = datetime.strptime(value, '%Y-%m-%d')\n+            except ValueError:\n+                return value  # Return original string if it can't be parsed\n+        return value.strftime(format).replace(' 0', ' ').lstrip('0')\n+\n     from routes import home_bp, research_bp, watchlist_bp\n     app.register_blueprint(home_bp)\n     app.register_blueprint(research_bp)\n     app.register_blueprint(watchlist_bp)\n"
+                },
+                {
+                    "date": 1719929514317,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -21,19 +21,8 @@\n             cursor = dbapi_connection.cursor()\n             cursor.execute(\"PRAGMA foreign_keys=ON;\")\n             cursor.close()\n \n-    @app.template_filter('datetime')\n-    def format_datetime(value, format='%Y-%m-%d'):\n-        if value is None:\n-            return \"\"\n-        if isinstance(value, str):\n-            try:\n-                value = datetime.strptime(value, '%Y-%m-%d')\n-            except ValueError:\n-                return value  # Return original string if it can't be parsed\n-        return value.strftime(format).replace(' 0', ' ').lstrip('0')\n-\n     from routes import home_bp, research_bp, watchlist_bp\n     app.register_blueprint(home_bp)\n     app.register_blueprint(research_bp)\n     app.register_blueprint(watchlist_bp)\n"
+                },
+                {
+                    "date": 1719929543469,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -21,8 +21,19 @@\n             cursor = dbapi_connection.cursor()\n             cursor.execute(\"PRAGMA foreign_keys=ON;\")\n             cursor.close()\n \n+    @app.template_filter('datetime')\n+    def format_datetime(value, format='%Y-%m-%d'):\n+        if value is None:\n+            return \"\"\n+        if isinstance(value, str):\n+            try:\n+                value = datetime.strptime(value, '%Y-%m-%d')\n+            except ValueError:\n+                return value  # Return original string if it can't be parsed\n+        return value.strftime(format).replace(' 0', ' ').lstrip('0')\n+\n     from routes import home_bp, research_bp, watchlist_bp\n     app.register_blueprint(home_bp)\n     app.register_blueprint(research_bp)\n     app.register_blueprint(watchlist_bp)\n"
+                },
+                {
+                    "date": 1719929755125,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -21,19 +21,8 @@\n             cursor = dbapi_connection.cursor()\n             cursor.execute(\"PRAGMA foreign_keys=ON;\")\n             cursor.close()\n \n-    @app.template_filter('datetime')\n-    def format_datetime(value, format='%Y-%m-%d'):\n-        if value is None:\n-            return \"\"\n-        if isinstance(value, str):\n-            try:\n-                value = datetime.strptime(value, '%Y-%m-%d')\n-            except ValueError:\n-                return value  # Return original string if it can't be parsed\n-        return value.strftime(format).replace(' 0', ' ').lstrip('0')\n-\n     from routes import home_bp, research_bp, watchlist_bp\n     app.register_blueprint(home_bp)\n     app.register_blueprint(research_bp)\n     app.register_blueprint(watchlist_bp)\n"
+                },
+                {
+                    "date": 1719929908203,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,9 +5,8 @@\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n-from datetime import datetime\n \n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n"
+                },
+                {
+                    "date": 1719997309611,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,9 +5,11 @@\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n+from flask_migrate import Migrate\n \n+\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n@@ -32,8 +34,10 @@\n         update_common_data()\n \n     return app\n \n+migrate = Migrate(app, db)\n+\n if __name__ == '__main__':\n     config_name = os.getenv('FLASK_CONFIG') or 'default'\n     app = create_app(config_name)\n     \n"
+                },
+                {
+                    "date": 1719997411509,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -7,15 +7,17 @@\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n from flask_migrate import Migrate\n \n-\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n \n     db.init_app(app)\n+    \n+    # Move the Migrate initialization here\n+    Migrate(app, db)\n \n     @event.listens_for(Engine, \"connect\")\n     def set_sqlite_pragma(dbapi_connection, connection_record):\n         if isinstance(dbapi_connection, SQLite3Connection):\n@@ -34,14 +36,13 @@\n         update_common_data()\n \n     return app\n \n-migrate = Migrate(app, db)\n+# Create the app instance here\n+config_name = os.getenv('FLASK_CONFIG') or 'default'\n+app = create_app(config_name)\n \n if __name__ == '__main__':\n-    config_name = os.getenv('FLASK_CONFIG') or 'default'\n-    app = create_app(config_name)\n-    \n     with app.app_context():\n         db.create_all()\n     \n     app.run(host='0.0.0.0', port=5000, debug=True)\n"
+                },
+                {
+                    "date": 1720104860368,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -6,9 +6,12 @@\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n from flask_migrate import Migrate\n+import logging\n+logging.basicConfig(level=logging.DEBUG)\n \n+\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n"
+                },
+                {
+                    "date": 1720280533198,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -10,8 +10,11 @@\n import logging\n logging.basicConfig(level=logging.DEBUG)\n \n \n+db.init_app(app)\n+migrate = Migrate(app, db)\n+\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n"
+                },
+                {
+                    "date": 1720280571924,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -7,23 +7,20 @@\n from sqlite3 import Connection as SQLite3Connection\n from models import db\n from flask_migrate import Migrate\n import logging\n+\n logging.basicConfig(level=logging.DEBUG)\n \n-\n-db.init_app(app)\n-migrate = Migrate(app, db)\n-\n def create_app(config_name):\n     app = Flask(__name__)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n \n     db.init_app(app)\n     \n     # Move the Migrate initialization here\n-    Migrate(app, db)\n+    migrate = Migrate(app, db)\n \n     @event.listens_for(Engine, \"connect\")\n     def set_sqlite_pragma(dbapi_connection, connection_record):\n         if isinstance(dbapi_connection, SQLite3Connection):\n"
+                },
+                {
+                    "date": 1720363795796,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,8 @@\n import os\n from flask import Flask\n from flask_sqlalchemy import SQLAlchemy\n+from flask_socketio import SocketIO\n from config import config\n from sqlalchemy import event\n from sqlalchemy.engine import Engine\n from sqlite3 import Connection as SQLite3Connection\n@@ -12,8 +13,9 @@\n logging.basicConfig(level=logging.DEBUG)\n \n def create_app(config_name):\n     app = Flask(__name__)\n+    socketio = SocketIO(app)\n     app.config.from_object(config[config_name])\n     config[config_name].init_app(app)\n \n     db.init_app(app)\n"
+                }
+            ],
+            "date": 1719908545822,
+            "name": "Commit-0",
+            "content": "import os\nfrom flask import Flask\nfrom flask_sqlalchemy import SQLAlchemy\nfrom config import config\nfrom sqlalchemy import event\nfrom sqlalchemy.engine import Engine\nfrom sqlite3 import Connection as SQLite3Connection\n\nfrom models import db\n\ndef create_app(config_name):\n    app = Flask(__name__)\n    app.config.from_object(config[config_name])\n    config[config_name].init_app(app)\n\n    db.init_app(app)\n\n    @event.listens_for(Engine, \"connect\")\n    def set_sqlite_pragma(dbapi_connection, connection_record):\n        if isinstance(dbapi_connection, SQLite3Connection):\n            cursor = dbapi_connection.cursor()\n            cursor.execute(\"PRAGMA foreign_keys=ON;\")\n            cursor.close()\n\n    from routes import home_bp, research_bp, watchlist_bp\n    app.register_blueprint(home_bp)\n    app.register_blueprint(research_bp)\n    app.register_blueprint(watchlist_bp)\n\n    @app.before_request\n    def before_request():\n        from routes.watchlist import update_common_data\n        update_common_data()\n\n    return app\n\nif __name__ == '__main__':\n    config_name = os.getenv('FLASK_CONFIG') or 'default'\n    app = create_app(config_name)\n    \n    with app.app_context():\n        db.create_all()\n    \n    app.run(host='0.0.0.0', port=5000, debug=True)\n"
+        }
+    ]
+}

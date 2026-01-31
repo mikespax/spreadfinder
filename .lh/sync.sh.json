@@ -1,0 +1,30 @@
+{
+    "sourceFile": "sync.sh",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 3,
+            "patches": [
+                {
+                    "date": 1720389872792,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1720390017069,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,6 +1,6 @@\n #!/bin/bash\n-rsync -avz --exclude='venv' \\\n+rsync -avz \n            --exclude='__pycache__' \\\n            --exclude='*.pyc' \\\n            --exclude='watchlist.csv' \\\n            --exclude='.git' \\\n"
+                },
+                {
+                    "date": 1720390036368,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,6 @@\n #!/bin/bash\n-rsync -avz \n-           --exclude='__pycache__' \\\n+rsync -avz --exclude='__pycache__' \\\n            --exclude='*.pyc' \\\n            --exclude='watchlist.csv' \\\n            --exclude='.git' \\\n            --exclude='.gitignore' \\\n"
+                },
+                {
+                    "date": 1720396339245,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,8 @@\n #!/bin/bash\n rsync -avz --exclude='__pycache__' \\\n            --exclude='*.pyc' \\\n+           --exclude='venv' \\\n            --exclude='watchlist.csv' \\\n            --exclude='.git' \\\n            --exclude='.gitignore' \\\n            --exclude='instance' \\\n"
+                }
+            ],
+            "date": 1720389872792,
+            "name": "Commit-0",
+            "content": "#!/bin/bash\nrsync -avz --exclude='venv' \\\n           --exclude='__pycache__' \\\n           --exclude='*.pyc' \\\n           --exclude='watchlist.csv' \\\n           --exclude='.git' \\\n           --exclude='.gitignore' \\\n           --exclude='instance' \\\n           --exclude='.lh' \\\n           --exclude='local_cache.json' \\\n           ~/options/ mike@192.168.1.70:~/options/"
+        }
+    ]
+}

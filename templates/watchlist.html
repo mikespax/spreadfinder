@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Watchlist</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div id="loading-screen" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background-color:rgba(0,0,0,0.5); z-index:9999;">
+        <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:white;">Loading...</div>
+    </div>
+    <a href="{{ url_for('home.home') }}" class="nav-link">Home</a>
+    <a href="{{ url_for('research.research') }}" class="nav-link">Research</a>
+    <a href="{{ url_for('watchlist.watchlist') }}" class="nav-link">Watchlist</a>
+
+    <div class="watchlist-header">
+        <h1>Watchlist</h1>
+        <div class="button-group">
+            <button class="button button-primary" onclick="fetchCachedData()">Cached Data</button>
+            {% if market_status == 'Open' %}
+                <button class="button button-secondary" onclick="fetchLiveData()">Live Data</button>
+            {% else %}
+            {% endif %}
+            <button class="button button-danger" onclick="clearWatchlist()">Clear Watchlist</button>                   
+        </div>
+    </div>
+    <div class="info-grid">
+        <div class="info-item">
+            <div class="info-item-title">Watchlist Trades:</div>
+            <div class="info-item-value" id="watchlist-count">{{ watchlist_count }}</div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-title">Refresh Cost:</div>
+            <div class="info-item-value"><span id="token-estimate">{{ initial_count * 40 }}</span> tokens</div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-title">Market Status:</div>
+            <div class="info-item-value" id="market-status" style="color: {% if market_status == 'Open' %}#4CAF50{% else %}#f44336{% endif %};">{{ market_status }}</div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-title">Until:</div>
+            <div class="info-item-value" id="time-diff">{{ time_diff }}</div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-title">Tokens Remaining:</div>
+            <div class="info-item-value">{{ formatted_tokens_remaining }}</div>
+        </div>
+
+        <div id="last-auto-fetch-results" class="info-grid"></div>
+    </div>
+    
+    
+    <div class="checkbox-container">
+        <input type="checkbox" id="hideColumns" checked>
+        <label for="hideColumns">Hide Columns</label>
+    </div>
+
+    <div class="table-container">
+        <table id="watchlist-table">
+            <thead class="sticky-header">
+                <tr>
+                    <th onclick="sortTable(0, 'watchlist-table')">Ticker</th>
+                    <th class="hideable" onclick="sortTable(1, 'watchlist-table')">Side</th>
+                    <th onclick="sortTable(2, 'watchlist-table')">Price</th>
+                    <th onclick="sortTable(3, 'watchlist-table')">Short</th>
+                    <th onclick="sortTable(4, 'watchlist-table')">Long</th>
+                    <th onclick="sortTable(5, 'watchlist-table')">POP</th>
+                    <th onclick="sortTable(6, 'watchlist-table')">ROR-B</th>
+                    <th class="hideable" onclick="sortTable(7, 'watchlist-table')">ROR-M</th>
+                    <th onclick="sortTable(8, 'watchlist-table')">EV-B</th>
+                    <th class="hideable" onclick="sortTable(9, 'watchlist-table')">EV-M</th>
+                    <th class="hideable" onclick="sortTable(10, 'watchlist-table')">OG Cr</th>
+                    <th onclick="sortTable(11, 'watchlist-table')">Min Cr</th>
+                    <th class="hideable" onclick="sortTable(12, 'watchlist-table')">Mid Cr</th>
+                    <th class="hideable" onclick="sortTable(13, 'watchlist-table')">IV</th>
+                    <th class="hideable" onclick="sortTable(14, 'watchlist-table')">Pain</th>
+                    <th onclick="sortTable(15, 'watchlist-table')">Score</th>
+                    <th onclick="sortTable(16, 'watchlist-table')">RSI</th>
+                    <th onclick="sortTable(17, 'watchlist-table')">1D%</th>
+                    <th class="hideable" onclick="sortTable(18, 'watchlist-table')">Exp</th>
+                    <th class="hideable" onclick="sortTable(19, 'watchlist-table')">ER</th>
+                    <th>X</th>                    
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in watchlist %}
+                <tr data-item-id="{{ item['id'] }}">
+                    <td class="ticker-cell {{ 'call-trade' if item['side'].lower() == 'call' else 'put-trade' }}">{{ item['ticker'] }}</td>
+                    <td class="hideable data-cell">{{ item['side'] }}</td>
+                    <td class="data-cell">{{ item.get('current_stock_price', '---') }}</td>
+                    <td>{{ item['short_strike'] }}</td>
+                    <td>{{ item['long_strike'] }}</td>
+                    <td class="data-cell">{{ item['pop'] }}</td>
+                    <td class="data-cell">{{ item['ror'] }}</td>
+                    <td class="hideable data-cell">{{ item['ror2'] if item.get('ror2') is not none else '---' }}</td>
+                    <td class="data-cell">{{ item.get('ev', '---') }}</td>
+                    <td class="hideable data-cell">{{ item.get('ev2', '---') }}</td>
+                    <td class="hideable">{{ item['execution'] }}</td>
+                    <td class="data-cell">
+                        {% if item.get('min_credit') is not none %}
+                            {% if item['min_credit']|float < 0 %}
+                                -${{ '%.2f'|format(item['min_credit']|float|abs) }}{% else %}${{ '%.2f'|format(item['min_credit']|float) }}{% endif %}{% else %}---{% endif %}
+                    </td>
+                    <td class="hideable data-cell">{{ item.get('current_mid', '---') }}</td>
+                    <td class="hideable data-cell">{{ item['implied_volatility'] if item.get('implied_volatility') is not none else '---' }}</td>
+                    <td class="hideable data-cell">{{ ('$%.1f'|format(item['max_pain_strike']|float)) if item.get('max_pain_strike') is not none else '---' }}</td>
+                    <td>{% if item.composite_score is not none %}{{ "%.1f"|format(item.composite_score|float) }}{% else %}N/A{% endif %}</td>
+                    <td class="rsi-cell" data-trend="{{ item.trend }}">{{ item.rsi if item.rsi is not none else 'N/A' }}</td>
+                    <td class="change-cell">{{ item.latest_intraday_change if item.latest_intraday_change is not none else 'N/A' }}</td>
+                    <td class="hideable">{{ item['expiration_date'].split('-')[1:] | join('/') if item['expiration_date'] else '---' }}</td>
+                    <td class="hideable data-cell">{{ item.days_until_er if item.days_until_er is not none else 'N/A' }}</td>                                                     
+                    <td><button onclick="removeFromWatchlist({{ item['id'] }}); return false;">❌</button></td>
+                </tr>
+                {% endfor %}
+            </tbody>           
+        </table>
+    </div>
+    <script src="{{ url_for('static', filename='main.js') }}"></script>
+    <script src="{{ url_for('static', filename='utils.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            initMarketInfo();
+            initializeAfterUpdate();
+        });
+    </script>
+</body>
+</html>

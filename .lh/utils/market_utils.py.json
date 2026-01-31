@@ -1,0 +1,18 @@
+{
+    "sourceFile": "utils/market_utils.py",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1719913882350,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1719913882350,
+            "name": "Commit-0",
+            "content": "from datetime import datetime, time, timedelta\nimport pytz\nfrom utils.cache import local_cache\n\ndef is_market_open():\n    eastern = pytz.timezone('US/Eastern')\n    now = datetime.now(eastern)\n    \n    # Check if it's a weekday\n    if now.weekday() < 5:\n        market_open = time(9, 30)\n        market_close = time(16, 0)\n        return market_open <= now.time() < market_close\n    return False\n\ndef get_market_status_and_time():\n    eastern = pytz.timezone('US/Eastern')\n    now = datetime.now(eastern)\n    \n    market_open = time(9, 30)\n    market_close = time(16, 0)\n    \n    if is_market_open():\n        time_diff = datetime.combine(now.date(), market_close).replace(tzinfo=eastern) - now\n        status = \"Open\"\n        status_text = \"until close\"\n    else:\n        if now.weekday() < 5 and now.time() < market_open:\n            time_diff = datetime.combine(now.date(), market_open).replace(tzinfo=eastern) - now\n        else:\n            days_ahead = (7 - now.weekday()) % 7\n            if days_ahead == 0:\n                days_ahead = 7\n            next_open = datetime.combine(now.date() + timedelta(days=days_ahead), market_open).replace(tzinfo=eastern)\n            time_diff = next_open - now\n        status = \"Closed\"\n        status_text = \"until open\"\n    \n    time_diff_str = str(time_diff).split('.')[0]  # Remove microseconds\n    return status, time_diff_str, status_text\n\ndef update_api_usage(headers):\n    if headers:\n        tokens_remaining = headers.get('x-api-ratelimit-remaining', 'N/A')\n        reset_time = headers.get('x-api-ratelimit-reset', 'N/A')\n        local_cache.set('api_usage', {'tokens_remaining': tokens_remaining, 'reset_time': reset_time})\n\ndef get_api_usage():\n    usage = local_cache.get('api_usage')\n    if usage:\n        tokens_remaining = usage['tokens_remaining']\n        reset_time = usage['reset_time']\n        if reset_time != 'N/A':\n            # Convert Unix timestamp to datetime\n            reset_datetime = datetime.fromtimestamp(int(reset_time), tz=pytz.utc)\n            # Calculate time until reset\n            time_until_reset = reset_datetime - datetime.now(pytz.utc)\n            # Format the time until reset\n            days, seconds = time_until_reset.days, time_until_reset.seconds\n            hours = seconds // 3600\n            minutes = (seconds % 3600) // 60\n            seconds = seconds % 60\n            reset_time_str = f\"{hours:02d}:{minutes:02d}:{seconds:02d}\"\n        else:\n            reset_time_str = 'N/A'\n        return tokens_remaining, reset_time_str\n    return 'N/A', 'N/A'\n"
+        }
+    ]
+}

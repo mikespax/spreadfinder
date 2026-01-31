@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=1024, initial-scale=1">
+        <title>ITM Covered Call Scanner</title>
+        <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+        <!-- Google Analytics -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-DK89TLDDV5"></script>
+        <script>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-DK89TLDDV5');
+        </script>
+    </head>    
+<body>
+    <div class="container">
+        <h1>ITM Covered Call Scanner</h1>
+        <nav class="button-container">
+            <a href="https://spreadfinder.com/index" target="_blank" class="button-link spread-finder">Spread Finder</a>
+            <a href="https://buymeacoffee.com/mikespax" target="_blank" class="button-link buy-coffee">Buy Me a Coffee</a>
+        </nav>
+        <form id="covered-calls-form">
+            <!--<div class="ticker-buttons">
+                <button type="button" class="ticker-button" id="this-week">This Week</button>
+                <button type="button" class="ticker-button" id="next-week">Next Week</button>
+            </div>-->
+            <div>
+                <label for="tickers">Tickers (comma-separated):</label>
+                <input type="text" id="tickers" name="tickers" value="MSTR" required>
+            </div>            
+            <div>
+                <label for="expiration_date">Expiration Date:</label>
+                <input type="date" id="expiration_date" name="expiration_date" value="{{ default_expiration_date }}" required>
+            </div>
+            <div>
+                <label for="min_ror">Min ROR (%):</label>
+                <input type="number" id="min_ror" name="min_ror" step="0.1" value="0.3">
+            </div>
+            <div>
+                <label for="min_pop">Min POP (%):</label>
+                <input type="number" id="min_pop" name="min_pop" value="20">
+            </div>
+            <div>
+                <label for="trades_per_ticker">Max Trades per Ticker:</label>
+                <input type="number" id="trades_per_ticker" name="trades_per_ticker" value="10">
+            </div>
+            <div>
+                <label for="use_margin_rate">Use Margin Rate:</label>
+                <input type="checkbox" id="use_margin_rate" name="use_margin_rate">
+            </div>            
+            <button type="submit">Calculate</button>
+        </form>
+        <div id="loading" style="display: none;">
+            <img src="https://cdn.shopify.com/s/files/1/0056/8056/2210/files/XOsX.gif?v=1724258544" alt="Loading..." style="width: 200px; height: 200px;">
+            <p>Processing your request...</p>
+        </div>        
+        <div class="results-table-wrapper">
+            <div id="results"></div>
+        </div>
+        <div id="excluded-profit"></div>
+    </div>
+    <script src="{{ url_for('static', filename='covered_calls.js') }}"></script>
+</body>
+</html>

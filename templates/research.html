@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div id="debug-window" class="debug-window">
+        <div id="debug-content"></div>
+    </div>
+    <nav class="full-width-nav">
+        <div class="nav-container">
+            <a href="{{ url_for('home.home') }}" class="nav-link">Home</a>
+            <a href="{{ url_for('research.research') }}" class="nav-link">Scanner</a>
+            <a href="{{ url_for('watchlist.watchlist') }}" class="nav-link">Watchlist</a>
+        </div>
+    </nav>
+    <div class="scanner-container">
+        <h3 class="centered-text">Options Scanner</h3>
+        <div class="info-grid">
+            <div class="info-item">
+                <div class="info-item-value" id="market-status-time" style="color: {% if market_status == 'Open' %}#4CAF50{% else %}#f44336{% endif %};">
+                    <span id="market-status">{{ market_status }}</span> until: <span id="time-diff">{{ time_diff }}</span>
+                </div>
+            </div>
+            <div class="info-item">
+                <div class="info-item">
+                    <div class="info-item-title">Tokens Remaining:</div>
+                    <div class="info-item-value">{{ formatted_tokens_remaining }}</div>
+                </div>
+            </div>
+        </div>
+        <form method="post" action="{{ url_for('research.research') }}">
+            <div class="scanner-controls">
+                <div class="scanner-control">
+                    <label for="expiration_date">Expiration Date:</label>
+                    <select name="expiration_date" id="expiration_date">
+                        {% for i in range(30) %}  <!-- Show options for the next 30 days -->
+                            {% set exp_date = (current_date + timedelta(days=i)).strftime('%Y-%m-%d') %}
+                            {% if (current_date + timedelta(days=i)).weekday() < 5 %}  <!-- Only show weekdays -->
+                                <option value="{{ exp_date }}"{% if exp_date == filters.get('expiration_date') %} selected{% endif %}>
+                                    {{ exp_date }} ({{ ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][(current_date + timedelta(days=i)).weekday()] }})
+                                </option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="scanner-control">
+                    <label for="option_type">Option Type:</label>
+                    <select name="option_type" id="option_type">
+                        <option value="both"{% if filters.get('option_type') == 'both' %} selected{% endif %}>Both</option>
+                        <option value="calls"{% if filters.get('option_type') == 'calls' %} selected{% endif %}>Calls</option>
+                        <option value="puts"{% if filters.get('option_type') == 'puts' %} selected{% endif %}>Puts</option>
+                    </select>
+                </div>
+                <div class="scanner-control">
+                    <label for="min_pop">Min POP:</label>
+                    <select name="min_pop" id="min_pop">
+                        <option value="off"{% if filters.get('min_pop') == 'off' %} selected{% endif %}>OFF</option>
+                        {% for i in range(1, 101) %}
+                            <option value="{{ i }}"{% if filters.get('min_pop')|float == i %} selected{% endif %}>{{ i }}%</option>
+                        {% endfor %}
+                    </select>
+                </div>                
+                <div class="scanner-control">
+                    <label for="max_pop">Max POP:</label>
+                    <select name="max_pop" id="max_pop">
+                        <option value="off"{% if filters.get('max_pop') == 'off' %} selected{% endif %}>OFF</option>
+                        {% for i in range(100, 4, -5) %}
+                            <option value="{{ i }}"{% if filters.get('max_pop')|float == i %} selected{% endif %}>{{ i }}%</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="scanner-control">
+                    <label for="min_ror">Min ROR:</label>
+                    <select name="min_ror" id="min_ror">
+                        {% for i in range(0, 151) %}
+                            <option value="{{ i }}"{% if filters.get('min_ror')|float == i or (loop.first and filters.get('min_ror') in ['off', None]) %} selected{% endif %}>{{ i }}%</option>
+                        {% endfor %}
+                    </select>
+                </div>                
+                <div class="scanner-control">
+                    <label for="max_ror">Max ROR:</label>
+                    <select name="max_ror" id="max_ror">
+                        {% for i in range(5, 105, 5) %}
+                            <option value="{{ i }}"{% if filters.get('max_ror')|float == i or (loop.index == 10 and filters.get('max_ror') in ['off', None]) %} selected{% endif %}>{{ i }}%</option>
+                        {% endfor %}
+                    </select>
+                </div>                
+                <div class="scanner-control">
+                    <label for="min_ev">Min EV:</label>
+                    <select name="min_ev" id="min_ev">
+                        <option value="off"{% if filters.get('min_ev') == 'off' %} selected{% endif %}>OFF</option>
+                        {% for i in range(-15, 16) %}
+                            {% set value = "%.2f"|format(i/100) %}
+                            <option value="{{ value }}"{% if filters.get('min_ev') == value %} selected{% endif %}>{{ "$%.2f"|format(i/100) }}</option>
+                        {% endfor %}
+                    </select>
+                    
+                </div>
+                <div class="scanner-control">
+                    <label for="min_score">Min Score:</label>
+                    <select name="min_score" id="min_score">
+                        <option value="off"{% if filters.get('min_score') == 'off' %} selected{% endif %}>OFF</option>
+                        {% for i in range(1, 21) %}
+                            <option value="{{ i }}"{% if filters.get('min_score')|int == i %} selected{% endif %}>{{ i }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="scanner-control">
+                    <label for="auto_fetch_interval">Auto Fetch:</label>
+                    <select name="auto_fetch_interval" id="auto_fetch_interval">
+                        <option value="off" {% if auto_fetch_interval == 'off' %}selected{% endif %}>OFF</option>
+                        <option value="10" {% if auto_fetch_interval == '10' %}selected{% endif %}>10 seconds</option>
+                        <option value="30" {% if auto_fetch_interval == '30' %}selected{% endif %}>30 seconds</option>
+                        <option value="60" {% if auto_fetch_interval == '60' %}selected{% endif %}>1 minute</option>
+                        <option value="120" {% if auto_fetch_interval == '120' %}selected{% endif %}>2 minutes</option>
+                        <option value="300" {% if auto_fetch_interval == '300' %}selected{% endif %}>5 minutes</option>
+                        <option value="600" {% if auto_fetch_interval == '600' %}selected{% endif %}>10 minutes</option>
+                        <option value="1200" {% if auto_fetch_interval == '1200' %}selected{% endif %}>20 minutes</option>
+                        <option value="1800" {% if auto_fetch_interval == '1800' %}selected{% endif %}>30 minutes</option>
+                    </select>
+                </div>
+            </div>
+            <div class="ticker-section">
+                <div id="category-buttons">
+                    <button type="button" onclick="addTickersFromCategory('FIVE',event)">FIVE</button>
+                    <button type="button" onclick="addTickersFromCategory('100',event)">100</button>
+                    <button type="button" onclick="addTickersFromCategory('ALL',event)">ALL</button>
+                    <button type="button" onclick="addTickersFromCategory('ETF',event)">ETFs</button>
+                    <button type="button" onclick="addTickersFromCategory('TECH',event)">TECH</button>
+                    <button type="button" onclick="addTickersFromCategory('DAILY',event)">DAILY</button>
+                    <!--<button type="button" onclick="addTickersFromCategory('ENERGY',event)">ENERGY</button>
+                    <button type="button" onclick="addTickersFromCategory('FINANCIAL',event)">FINANCIAL</button>-->
+                    <button type="button" id="earnings-this-week" class="category-button">THIS WEEK</button>
+                    <button type="button" id="earnings-next-week" class="category-button">NEXT WEEK</button>
+
+                </div>
+                <div class="scanner-control full-width">
+                    <input type="text" id="tickers" name="tickers" value="{{ tickers }}" placeholder="Enter tickers separated by commas or spaces">
+                </div>                
+            </div>
+            <div class="scanner-buttons">
+                <button type="submit" name="fetch_data" class="button button-primary">Fetch Data</button>
+                <!--<button type="button" id="add-all-results" onclick="addAllResults()" class="button button-secondary">Add All to Watchlist</button>-->
+                <!--<button type="button" onclick="fetchAndAddAll()" class="button button-secondary">Fetch + Watchlist</button>-->
+                <button type="button" onclick="clearTickers()" class="button">Clear Tickers</button>
+                <button type="button" onclick="clearScannerResults()" class="button">Clear Results</button>
+                <button type="button" onclick="clearWatchlist()" class="button button-danger">Clear Watchlist</button>
+                <button type="button" id="toggle-auto-fetch" class="button button-secondary">Start Auto Fetch</button>
+                <button type="button" class="button button-secondary" onclick="clearFilters()">Clear Filters</button>
+            </div>
+        </form>
+        <div class="info-grid">
+            <div class="info-item">
+                <span class="info-item-title">Results Found:</span>
+                <span class="info-item-value" id="trade-count">{{ trade_count }}/{{ total_trades_considered }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-item-title">Refresh Cost:</span>
+                <span class="info-item-value"><span id="token-estimate">{{ token_estimate }}</span> tokens</span>
+            </div>
+            <div class="info-item">
+                <span class="info-item-title">Watchlist Trades:</span>
+                <span class="info-item-value" id="watchlist-count">{{ watchlist_count }}</span>
+            </div>
+            <div id="auto-fetch-info" style="display: none;">
+                <div class="info-item">
+                    <div class="info-item-title">Next Auto-Fetch:</div>
+                    <div class="info-item-value" id="next-auto-fetch-countdown"></div>
+                </div>
+            </div>
+            
+        </div>
+        {% if incomplete_data_tickers %}
+        <div class="alert alert-warning">
+            <p>Incomplete data for the following tickers: {{ ', '.join(incomplete_data_tickers) }}</p>
+        </div>
+        {% endif %}
+        <div class="table-container">
+            <table id="options-table">
+                <thead class="sticky-header">
+                    <tr>
+                        <th onclick="sortTable(0, 'options-table')">Ticker</th>
+                        <th onclick="sortTable(1, 'options-table')">Price</th>
+                        <th onclick="sortTable(2, 'options-table')">Side</th>
+                        <th onclick="sortTable(3, 'options-table')">Short</th>
+                        <th onclick="sortTable(4, 'options-table')">Long</th>
+                        <th onclick="sortTable(5, 'options-table')">Credit</th>
+                        <th onclick="sortTable(6, 'options-table')">ROR</th>
+                        <th onclick="sortTable(7, 'options-table')">POP</th>
+                        <th onclick="sortTable(8, 'options-table')">EV</th>
+                        <th onclick="sortTable(9, 'options-table')">Score</th>
+                        <th>👀</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in options_data %}
+                    <tr>
+                        <td>{{ row['ticker'] }}</td>
+                        <td>{{ row['stock_price'] }}</td>
+                        <td>{{ row['side'] }}</td>
+                        <td>{{ row['short_strike'] }}</td>
+                        <td>{{ row['long_strike'] }}</td>
+                        <td>{{ row['execution'] }}</td>
+                        <td>{{ row['ror'] }}</td>
+                        <td>{{ row['pop'] }}</td>
+                        <td>{{ row['ev'] }}</td>
+                        <td>
+                            {% if row.composite_score is not none %}
+                                {% if row.composite_score is string %}
+                                    {{ row.composite_score }}
+                                {% else %}
+                                    {{ "%.1f"|format(row.composite_score) }}
+                                {% endif %}
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </td>                        
+                        <td><button onclick="addToWatchlist(this)">👀</button></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <script src="{{ url_for('static', filename='categories.js') }}"></script>
+    <script src="{{ url_for('static', filename='utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='main.js') }}"></script>
+</body>
+</html>
