@@ -14,6 +14,7 @@ make compose-validate
 docker compose --env-file .env -p spreadfinder-paper-v2 build
 docker compose --env-file .env -p spreadfinder-paper-v2 up -d db
 docker compose --env-file .env -p spreadfinder-paper-v2 run --rm migrate
+docker compose --env-file .env -p spreadfinder-paper-v2 run --rm api initialize-safety-state
 docker compose --env-file .env -p spreadfinder-paper-v2 up -d
 docker compose --env-file .env -p spreadfinder-paper-v2 ps
 curl --fail http://127.0.0.1:8766/readyz

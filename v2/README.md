@@ -38,6 +38,7 @@ Alpaca adapter remain disabled in the generated deployment configuration.
 scripts/generate-deployment-env.sh .env
 docker compose --env-file .env -p spreadfinder-paper-v2 build
 docker compose --env-file .env -p spreadfinder-paper-v2 run --rm migrate
+docker compose --env-file .env -p spreadfinder-paper-v2 run --rm api initialize-safety-state
 docker compose --env-file .env -p spreadfinder-paper-v2 up -d
 ```
 

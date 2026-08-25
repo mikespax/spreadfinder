@@ -1,6 +1,7 @@
 """Operational command line entrypoint."""
 
 import json
+from datetime import UTC, datetime
 
 import httpx
 import typer
@@ -11,6 +12,7 @@ from spreadfinder.brokers.alpaca import AlpacaPaperAdapter
 from spreadfinder.config import BrokerOperationalLevel, get_settings
 from spreadfinder.db.session import build_session_factory
 from spreadfinder.observability import configure_logging
+from spreadfinder.operations import initialize_global_risk_state
 from spreadfinder.runtime import ServiceRole, run_service
 from spreadfinder.synthetic_acceptance import run_synthetic_acceptance
 
@@ -46,6 +48,22 @@ def db_upgrade() -> None:
     """Apply committed migrations explicitly."""
 
     command.upgrade(AlembicConfig("alembic.ini"), "head")
+
+
+@app.command("initialize-safety-state")
+def initialize_safety_state() -> None:
+    """Create the global database kill switch active; never clear an existing state."""
+
+    settings = get_settings()
+    sessions = build_session_factory(settings)
+    with sessions.begin() as session:
+        state, created = initialize_global_risk_state(session, now=datetime.now(UTC))
+        result = {
+            "created": created,
+            "scope": state.scope,
+            "database_kill_switch_active": state.active_kill_switch,
+        }
+    typer.echo(json.dumps(result, sort_keys=True))
 
 
 @app.command("alpaca-diagnostic")

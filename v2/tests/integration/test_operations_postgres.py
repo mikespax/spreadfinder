@@ -9,8 +9,16 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session, sessionmaker
 
 from spreadfinder.db.enums import ConfirmationClass, EarningsSession, JobState
-from spreadfinder.db.models import DurableJob, JobAttempt, ProviderHealth, ReconciliationRun
+from spreadfinder.db.models import (
+    AuditLog,
+    DurableJob,
+    JobAttempt,
+    ProviderHealth,
+    ReconciliationRun,
+    RiskState,
+)
 from spreadfinder.operations import (
+    initialize_global_risk_state,
     process_due_jobs,
     record_disabled_reconciliation,
     schedule_due_work,
@@ -116,3 +124,28 @@ def test_disabled_reconciler_records_no_external_request(
         )
         assert health is not None
         assert health.details["external_request_performed"] is False
+
+
+def test_safety_initializer_is_active_and_never_overwrites_existing_state(
+    sessions: sessionmaker[Session],
+) -> None:
+    with sessions.begin() as session:
+        session.execute(delete(RiskState))
+        first, created = initialize_global_risk_state(session, now=NOW)
+        assert created and first.active_kill_switch
+        first.reason = "operator hold remains authoritative"
+        second, duplicate_created = initialize_global_risk_state(
+            session, now=NOW + timedelta(seconds=1)
+        )
+        assert not duplicate_created
+        assert second.id == first.id
+        assert second.active_kill_switch
+        assert second.reason == "operator hold remains authoritative"
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(AuditLog)
+                .where(AuditLog.action == "risk_state.initialized_fail_closed")
+            )
+            == 1
+        )

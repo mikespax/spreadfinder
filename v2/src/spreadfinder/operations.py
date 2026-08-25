@@ -11,6 +11,7 @@ import socket
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
@@ -19,11 +20,13 @@ from sqlalchemy.orm import Session
 from spreadfinder.calendar import EntryWindowConfig, IneligibleEventError, USMarketCalendar
 from spreadfinder.db.enums import EligibilityState, JobState
 from spreadfinder.db.models import (
+    AuditLog,
     DurableJob,
     EarningsEventRevision,
     ProviderHealth,
     ReconciliationRun,
     ReportRun,
+    RiskState,
 )
 from spreadfinder.jobs import claim_jobs, complete_job, enqueue_job, fail_job
 from spreadfinder.providers.earnings import EarningsEventData
@@ -42,6 +45,46 @@ class WorkerResult:
     claimed: int
     completed: int
     retried_or_failed: int
+
+
+def initialize_global_risk_state(
+    session: Session,
+    *,
+    now: datetime,
+    actor: str = "deployment_initializer",
+) -> tuple[RiskState, bool]:
+    """Create the global fail-closed state once; never alter an existing state."""
+
+    existing = session.scalar(
+        select(RiskState).where(RiskState.scope == "global").with_for_update()
+    )
+    if existing is not None:
+        return existing, False
+    state = RiskState(
+        scope="global",
+        open_risk=Decimal("0"),
+        new_risk_today=Decimal("0"),
+        active_kill_switch=True,
+        reason="initial fail-closed deployment state",
+        changed_by=actor,
+    )
+    session.add(state)
+    session.flush()
+    session.add(
+        AuditLog(
+            actor=actor,
+            action="risk_state.initialized_fail_closed",
+            object_type="risk_state",
+            object_id=str(state.id),
+            details={
+                "scope": "global",
+                "active_kill_switch": True,
+                "initialized_at": now.isoformat(),
+            },
+        )
+    )
+    session.flush()
+    return state, True
 
 
 def _event_data(revision: EarningsEventRevision) -> EarningsEventData:
