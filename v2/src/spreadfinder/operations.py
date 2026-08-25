@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from spreadfinder.calendar import EntryWindowConfig, IneligibleEventError, USMarketCalendar
@@ -23,6 +23,7 @@ from spreadfinder.db.models import (
     AuditLog,
     DurableJob,
     EarningsEventRevision,
+    JobAttempt,
     ProviderHealth,
     ReconciliationRun,
     ReportRun,
@@ -45,6 +46,26 @@ class WorkerResult:
     claimed: int
     completed: int
     retried_or_failed: int
+
+
+@dataclass(frozen=True, slots=True)
+class TelemetryPruneResult:
+    """Counts of explicitly transient records removed by the retention policy."""
+
+    health_rows: int
+    health_job_attempts: int
+    health_jobs: int
+    disabled_reconciliation_runs: int
+
+
+_SERVICE_HEALTH_DEDUPE_WINDOW = timedelta(minutes=5)
+_SERVICE_HEALTH_RETENTION = timedelta(days=30)
+_HEALTH_JOB_RETENTION = timedelta(days=7)
+_DISABLED_RECONCILIATION_RETENTION = timedelta(days=30)
+
+
+def _mutation_rowcount(result: Any) -> int:
+    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def initialize_global_risk_state(
@@ -201,17 +222,102 @@ def record_service_health(
     status: str = "healthy",
     details: dict[str, Any] | None = None,
 ) -> ProviderHealth:
+    """Record a heartbeat while coalescing repetitive operational telemetry.
+
+    A status transition always creates a new row. Repeated healthy/disabled
+    observations, or repeated failures with the same error type, share one
+    five-minute row and retain a failure count. This bounds high-frequency
+    process telemetry without deleting broker, market-data, earnings, backup,
+    or audit ledgers.
+    """
+
+    normalized_details = details or {}
+    earliest = now - _SERVICE_HEALTH_DEDUPE_WINDOW
+    existing = session.scalar(
+        select(ProviderHealth)
+        .where(
+            ProviderHealth.provider == f"service:{service}",
+            ProviderHealth.status == status,
+            ProviderHealth.checked_at >= earliest,
+            ProviderHealth.checked_at <= now,
+        )
+        .order_by(ProviderHealth.checked_at.desc(), ProviderHealth.id.desc())
+        .limit(1)
+    )
+    can_coalesce = existing is not None and (
+        status in {"healthy", "disabled"}
+        or existing.details.get("error_type") == normalized_details.get("error_type")
+    )
+    if can_coalesce and existing is not None:
+        existing.checked_at = now
+        existing.details = normalized_details
+        if status not in {"healthy", "disabled"}:
+            existing.failure_count += 1
+        session.flush()
+        return existing
     row = ProviderHealth(
         provider=f"service:{service}",
         checked_at=now,
         status=status,
         latency_ms=None,
         failure_count=0 if status == "healthy" else 1,
-        details=details or {},
+        details=normalized_details,
     )
     session.add(row)
     session.flush()
     return row
+
+
+def prune_operational_telemetry(
+    session: Session,
+    *,
+    now: datetime,
+) -> TelemetryPruneResult:
+    """Apply retention only to reconstructable, non-audit operational rows.
+
+    Degraded service health, failed health jobs, provider observations, broker
+    events, audit logs, and real reconciliation results are retained. Completed
+    heartbeat jobs and routine healthy/disabled process observations can be
+    reconstructed from retained status transitions and reports.
+    """
+
+    if now.tzinfo is None:
+        raise ValueError("telemetry retention timestamp must be timezone-aware")
+    health_cutoff = now - _SERVICE_HEALTH_RETENTION
+    jobs_cutoff = now - _HEALTH_JOB_RETENTION
+    reconciliation_cutoff = now - _DISABLED_RECONCILIATION_RETENTION
+
+    health_result = session.execute(
+        delete(ProviderHealth).where(
+            ProviderHealth.provider.like("service:%"),
+            ProviderHealth.status.in_({"healthy", "disabled"}),
+            ProviderHealth.checked_at < health_cutoff,
+        )
+    )
+    completed_health_ids = select(DurableJob.id).where(
+        DurableJob.job_type == "system_health_probe",
+        DurableJob.state == JobState.COMPLETED,
+        DurableJob.completed_at.is_not(None),
+        DurableJob.completed_at < jobs_cutoff,
+    )
+    attempt_result = session.execute(
+        delete(JobAttempt).where(JobAttempt.job_id.in_(completed_health_ids))
+    )
+    job_result = session.execute(delete(DurableJob).where(DurableJob.id.in_(completed_health_ids)))
+    reconciliation_result = session.execute(
+        delete(ReconciliationRun).where(
+            ReconciliationRun.status == "skipped_broker_disabled",
+            ReconciliationRun.completed_at.is_not(None),
+            ReconciliationRun.completed_at < reconciliation_cutoff,
+        )
+    )
+    session.flush()
+    return TelemetryPruneResult(
+        health_rows=_mutation_rowcount(health_result),
+        health_job_attempts=_mutation_rowcount(attempt_result),
+        health_jobs=_mutation_rowcount(job_result),
+        disabled_reconciliation_runs=_mutation_rowcount(reconciliation_result),
+    )
 
 
 def _event_revision_current_and_eligible(session: Session, payload: dict[str, Any]) -> bool:
@@ -295,21 +401,35 @@ def process_due_jobs(
 def record_disabled_reconciliation(session: Session, *, now: datetime) -> ReconciliationRun:
     """Persist why reconciliation did not contact an externally disabled broker."""
 
-    row = ReconciliationRun(
-        broker_adapter="disabled",
-        paper_account="unconfigured",
-        started_at=now,
-        completed_at=now,
-        status="skipped_broker_disabled",
-        discrepancies=[],
-        evidence_hash=None,
+    row = session.scalar(
+        select(ReconciliationRun)
+        .where(
+            ReconciliationRun.broker_adapter == "disabled",
+            ReconciliationRun.status == "skipped_broker_disabled",
+            ReconciliationRun.started_at >= now - _SERVICE_HEALTH_DEDUPE_WINDOW,
+            ReconciliationRun.started_at <= now,
+        )
+        .order_by(ReconciliationRun.started_at.desc(), ReconciliationRun.id.desc())
+        .limit(1)
     )
-    session.add(row)
+    if row is None:
+        row = ReconciliationRun(
+            broker_adapter="disabled",
+            paper_account="unconfigured",
+            started_at=now,
+            completed_at=now,
+            status="skipped_broker_disabled",
+            discrepancies=[],
+            evidence_hash=None,
+        )
+        session.add(row)
+    else:
+        row.completed_at = now
     record_service_health(
         session,
         service="reconciler",
         now=now,
-        status="degraded",
+        status="disabled",
         details={"reason": "broker_adapter_disabled", "external_request_performed": False},
     )
     session.flush()

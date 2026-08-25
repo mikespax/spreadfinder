@@ -42,6 +42,13 @@ from spreadfinder.reports import Report, build_daily_report, build_weekly_report
 PAPER_BANNER = "PAPER RESEARCH ONLY — NO LIVE TRADING"
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _TEMPLATES = Jinja2Templates(directory=str(_PACKAGE_DIR / "templates"))
+_SCHEDULER_EXPECTED_INTERVAL_SECONDS = 30
+_SERVICE_HEALTH_MAX_AGE_SECONDS = {
+    "service:scheduler": 90,
+    "service:worker": 90,
+    "service:reconciler": 90,
+    "service:reporter": 180,
+}
 
 
 def _utc(value: datetime) -> datetime:
@@ -56,6 +63,55 @@ def _iso(value: datetime | None) -> str | None:
 
 def _count(session: Session, statement: Any) -> int:
     return int(session.scalar(statement) or 0)
+
+
+def _latest_provider_health(session: Session) -> dict[str, ProviderHealth]:
+    """Fetch one latest row for every provider without a global row limit."""
+
+    names = list(session.scalars(select(ProviderHealth.provider).distinct()))
+    latest: dict[str, ProviderHealth] = {}
+    for name in names:
+        row = session.scalar(
+            select(ProviderHealth)
+            .where(ProviderHealth.provider == name)
+            .order_by(ProviderHealth.checked_at.desc(), ProviderHealth.id.desc())
+            .limit(1)
+        )
+        if row is not None:
+            latest[name] = row
+    return latest
+
+
+def _health_age_seconds(item: ProviderHealth, now: datetime) -> float:
+    return max(0.0, (now - _utc(item.checked_at)).total_seconds())
+
+
+def _effective_health_status(
+    item: ProviderHealth,
+    now: datetime,
+    *,
+    maximum_age_seconds: int,
+) -> str:
+    if _health_age_seconds(item, now) > maximum_age_seconds:
+        return "stale"
+    return item.status
+
+
+def _aggregate_provider_health(
+    items: list[ProviderHealth],
+    now: datetime,
+    *,
+    maximum_age_seconds: int,
+) -> str:
+    if not items:
+        return "unknown_no_recent_check"
+    statuses = {
+        _effective_health_status(item, now, maximum_age_seconds=maximum_age_seconds)
+        for item in items
+    }
+    if "stale" in statuses:
+        return "stale"
+    return "healthy" if statuses <= {"healthy", "ok"} else "degraded"
 
 
 def _database_session(request: Request) -> Iterator[Session]:
@@ -79,14 +135,7 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
     latest_attempt = session.scalar(
         select(JobAttempt).order_by(JobAttempt.started_at.desc()).limit(1)
     )
-    provider_rows = list(
-        session.scalars(
-            select(ProviderHealth).order_by(ProviderHealth.checked_at.desc()).limit(200)
-        )
-    )
-    latest_providers: dict[str, ProviderHealth] = {}
-    for item in provider_rows:
-        latest_providers.setdefault(item.provider, item)
+    latest_providers = _latest_provider_health(session)
     broker_checks = [item for name, item in latest_providers.items() if name.startswith("broker:")]
     market_data_checks = [
         item for name, item in latest_providers.items() if name.startswith("market_data:")
@@ -109,11 +158,29 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
             )
         )
     )
-    scheduler_lag = (
+    oldest_due_job_lag = (
         max((current - _utc(item.next_attempt_at)).total_seconds() for item in overdue)
         if overdue
         else 0.0
     )
+    scheduler_row = latest_providers.get("service:scheduler")
+    scheduler_age = None if scheduler_row is None else _health_age_seconds(scheduler_row, current)
+    scheduler_lag = (
+        -1.0
+        if scheduler_age is None
+        else max(0.0, scheduler_age - _SCHEDULER_EXPECTED_INTERVAL_SECONDS)
+    )
+    if scheduler_row is None:
+        scheduler_health = "unknown_no_heartbeat"
+    elif (
+        scheduler_age is not None
+        and scheduler_age > _SERVICE_HEALTH_MAX_AGE_SECONDS["service:scheduler"]
+    ):
+        scheduler_health = "dead"
+    elif scheduler_row.status not in {"healthy", "ok"}:
+        scheduler_health = scheduler_row.status
+    else:
+        scheduler_health = "healthy"
     disk = shutil.disk_usage("/")
     disk_used_percent = round((disk.used / disk.total) * 100, 2) if disk.total else 100.0
     last_reconciliation_at = (
@@ -142,47 +209,50 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
         "providers": [
             {
                 "provider": item.provider,
-                "status": item.status,
+                "status": _effective_health_status(
+                    item,
+                    current,
+                    maximum_age_seconds=_SERVICE_HEALTH_MAX_AGE_SECONDS.get(
+                        item.provider, settings.reconciliation_max_age_seconds
+                    ),
+                ),
+                "observed_status": item.status,
                 "checked_at": _iso(item.checked_at),
+                "age_seconds": round(_health_age_seconds(item, current), 3),
                 "latency_ms": item.latency_ms,
                 "failure_count": item.failure_count,
             }
-            for item in latest_providers.values()
+            for item in sorted(latest_providers.values(), key=lambda row: row.provider)
         ],
-        "broker_health": (
-            "unknown_no_recent_check"
-            if not broker_checks
-            else (
-                "healthy"
-                if all(item.status in {"healthy", "ok"} for item in broker_checks)
-                else "degraded"
-            )
+        "broker_health": _aggregate_provider_health(
+            broker_checks,
+            current,
+            maximum_age_seconds=settings.reconciliation_max_age_seconds,
         ),
-        "market_data_health": (
-            "unknown_no_recent_check"
-            if not market_data_checks
-            else (
-                "healthy"
-                if all(item.status in {"healthy", "ok"} for item in market_data_checks)
-                else "degraded"
-            )
+        "market_data_health": _aggregate_provider_health(
+            market_data_checks,
+            current,
+            maximum_age_seconds=settings.reconciliation_max_age_seconds,
         ),
-        "earnings_provider_health": (
-            "unknown_no_recent_check"
-            if not earnings_checks
-            else (
-                "healthy"
-                if all(item.status in {"healthy", "ok"} for item in earnings_checks)
-                else "degraded"
-            )
+        "earnings_provider_health": _aggregate_provider_health(
+            earnings_checks,
+            current,
+            maximum_age_seconds=settings.reconciliation_max_age_seconds,
         ),
+        "scheduler_health": scheduler_health,
         "scheduler_lag_seconds": round(scheduler_lag, 3),
+        "oldest_due_job_lag_seconds": round(oldest_due_job_lag, 3),
         "job_queue": queue_counts,
         "worker_last_attempt_at": None
         if latest_attempt is None
         else _iso(latest_attempt.started_at),
         "worker_health": (
-            latest_providers["service:worker"].status
+            (
+                "dead"
+                if _health_age_seconds(latest_providers["service:worker"], current)
+                > _SERVICE_HEALTH_MAX_AGE_SECONDS["service:worker"]
+                else latest_providers["service:worker"].status
+            )
             if "service:worker" in latest_providers
             else ("unknown_no_heartbeat" if latest_attempt is None else "last_activity_only")
         ),
@@ -199,7 +269,7 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
             )
         ),
         "disk_used_percent": disk_used_percent,
-        "disk_warning": disk_used_percent >= 85,
+        "disk_warning": disk_used_percent >= settings.disk_warning_percent,
         "observed_at": current.isoformat(),
     }
 
@@ -432,9 +502,15 @@ def create_app(
                 "# HELP spreadfinder_kill_switch_active Active database kill switches.",
                 "# TYPE spreadfinder_kill_switch_active gauge",
                 f"spreadfinder_kill_switch_active {active_kills}",
-                "# HELP spreadfinder_scheduler_lag_seconds Oldest due durable-job lag.",
+                (
+                    "# HELP spreadfinder_scheduler_lag_seconds "
+                    "Scheduler heartbeat delay beyond target."
+                ),
                 "# TYPE spreadfinder_scheduler_lag_seconds gauge",
                 f"spreadfinder_scheduler_lag_seconds {health['scheduler_lag_seconds']}",
+                "# HELP spreadfinder_oldest_due_job_lag_seconds Oldest runnable job lag.",
+                "# TYPE spreadfinder_oldest_due_job_lag_seconds gauge",
+                (f"spreadfinder_oldest_due_job_lag_seconds {health['oldest_due_job_lag_seconds']}"),
                 "# HELP spreadfinder_job_queue_depth Durable jobs not terminal.",
                 "# TYPE spreadfinder_job_queue_depth gauge",
                 "spreadfinder_job_queue_depth "

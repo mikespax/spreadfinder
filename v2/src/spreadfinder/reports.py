@@ -374,7 +374,14 @@ def build_weekly_report(
     )
     opened = list(
         session.scalars(
-            select(Position).where(Position.opened_at >= start, Position.opened_at < end)
+            select(Position)
+            .join(Signal, Position.signal_id == Signal.id)
+            .where(
+                Signal.signal_at >= start,
+                Signal.signal_at < end,
+                Position.opened_at < end,
+            )
+            .order_by(Position.opened_at, Position.id)
         )
     )
     closed_rows = list(
@@ -472,28 +479,57 @@ def build_weekly_report(
 
     opening_intents = list(
         session.scalars(
-            select(OrderIntent).where(
+            select(OrderIntent)
+            .join(Signal, OrderIntent.signal_id == Signal.id)
+            .where(
                 OrderIntent.action == "open_credit",
-                OrderIntent.created_at >= start,
+                Signal.signal_at >= start,
+                Signal.signal_at < end,
                 OrderIntent.created_at < end,
             )
+            .order_by(OrderIntent.created_at, OrderIntent.id)
         )
     )
     requested_credits = [_decimal(intent.limit_price) for intent in opening_intents]
     recorded_entry_credits: list[Decimal] = []
-    for position in opened:
-        multiplier = session.scalar(
-            select(OptionLegSnapshot.multiplier)
-            .join(Candidate, Candidate.short_leg_id == OptionLegSnapshot.id)
-            .join(Signal, Signal.candidate_id == Candidate.id)
-            .where(Signal.id == position.signal_id)
+    paired_requested_credits: list[Decimal] = []
+    paired_signal_ids: set[object] = set()
+    duplicate_opening_intents = 0
+    entry_rows = session.execute(
+        select(OrderIntent, Position, OptionLegSnapshot.multiplier)
+        .join(Signal, OrderIntent.signal_id == Signal.id)
+        .join(Position, Position.signal_id == OrderIntent.signal_id)
+        .join(Candidate, Signal.candidate_id == Candidate.id)
+        .join(OptionLegSnapshot, Candidate.short_leg_id == OptionLegSnapshot.id)
+        .where(
+            OrderIntent.action == "open_credit",
+            Signal.signal_at >= start,
+            Signal.signal_at < end,
+            OrderIntent.created_at < end,
+            Position.opened_at < end,
         )
-        if multiplier:
-            recorded_entry_credits.append(_decimal(position.entry_cash_flow) / Decimal(multiplier))
-    paired_count = min(len(requested_credits), len(recorded_entry_credits))
+        .order_by(OrderIntent.created_at, OrderIntent.id)
+    )
+    for intent, position, multiplier in entry_rows:
+        if intent.signal_id in paired_signal_ids:
+            duplicate_opening_intents += 1
+            continue
+        paired_signal_ids.add(intent.signal_id)
+        if multiplier and intent.quantity > 0:
+            paired_requested_credits.append(_decimal(intent.limit_price))
+            recorded_entry_credits.append(
+                _decimal(position.entry_cash_flow)
+                / (Decimal(multiplier) * Decimal(intent.quantity))
+            )
+    paired_count = len(recorded_entry_credits)
     entry_shortfalls = [
-        requested_credits[index] - recorded_entry_credits[index] for index in range(paired_count)
+        paired_requested_credits[index] - recorded_entry_credits[index]
+        for index in range(paired_count)
     ]
+    opening_signal_ids = {intent.signal_id for intent in opening_intents}
+    filled_opening_signal_ids = {
+        position.signal_id for position in opened if position.signal_id in opening_signal_ids
+    }
     fees = _decimal(
         session.scalar(
             select(func.coalesce(func.sum(Fill.fee), 0)).where(
@@ -518,10 +554,21 @@ def build_weekly_report(
         "sample": {
             "eligible_event_revisions": eligible_events,
             "signals": signals,
-            "filled_spreads": len(opened),
+            "opening_order_intents": len(opening_signal_ids),
+            "filled_spreads": len(filled_opening_signal_ids),
             "fill_rate": (
-                None if signals == 0 else _decimal_string(Decimal(len(opened)) / Decimal(signals))
+                None
+                if not opening_signal_ids
+                else _decimal_string(
+                    Decimal(len(filled_opening_signal_ids)) / Decimal(len(opening_signal_ids))
+                )
             ),
+            "signal_to_fill_rate": (
+                None
+                if signals == 0
+                else _decimal_string(Decimal(len(filled_opening_signal_ids)) / Decimal(signals))
+            ),
+            "fill_rate_cohort": "signals_created_in_period_with_opening_intent_before_period_end",
             "closed_spreads_with_realized_pnl": len(realized),
             "missing_realized_pnl": missing_realized,
         },
@@ -535,6 +582,7 @@ def build_weekly_report(
             ),
             "fees_recorded_on_leg_fills": _decimal_string(fees),
             "paired_entry_observations": paired_count,
+            "duplicate_opening_intents_excluded_from_pairing": duplicate_opening_intents,
         },
         "performance": {
             "realized_pnl": _decimal_string(sum(realized, Decimal("0"))),
@@ -599,6 +647,10 @@ def build_weekly_report(
             (
                 "Requested-to-recorded entry shortfall is a spread-level proxy, "
                 "not venue queue attribution."
+            ),
+            (
+                "Fill rate uses distinct opening intents for signals created in the period; "
+                "fills after period_end are excluded."
             ),
             "Fees outside normalized fill records may be incomplete and are not inferred.",
             "Open positions are excluded from realized performance and drawdown.",

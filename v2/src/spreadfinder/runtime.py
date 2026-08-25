@@ -16,6 +16,7 @@ from spreadfinder.observability import get_logger
 from spreadfinder.operations import (
     persist_report_if_absent,
     process_due_jobs,
+    prune_operational_telemetry,
     record_disabled_reconciliation,
     record_service_health,
     schedule_due_work,
@@ -42,21 +43,35 @@ def _run_once(role: ServiceRole, settings: Settings) -> dict[str, object]:
     now = datetime.now(UTC)
     with session_scope(settings) as session:
         if role is ServiceRole.SCHEDULER:
+            prune_result = prune_operational_telemetry(session, now=now)
             scheduler_result = schedule_due_work(session, now=now)
             record_service_health(
                 session,
                 service="scheduler",
                 now=now,
+                status="degraded" if scheduler_result.scheduling_errors else "healthy",
                 details={
                     "event_jobs_created": scheduler_result.event_jobs_created,
                     "eligible_events_seen": scheduler_result.eligible_events_seen,
                     "scheduling_errors": len(scheduler_result.scheduling_errors),
+                    "telemetry_rows_pruned": (
+                        prune_result.health_rows
+                        + prune_result.health_job_attempts
+                        + prune_result.health_jobs
+                        + prune_result.disabled_reconciliation_runs
+                    ),
                 },
             )
             return {
                 "event_jobs_created": scheduler_result.event_jobs_created,
                 "health_job_created": scheduler_result.health_job_created,
                 "eligible_events_seen": scheduler_result.eligible_events_seen,
+                "telemetry_rows_pruned": (
+                    prune_result.health_rows
+                    + prune_result.health_job_attempts
+                    + prune_result.health_jobs
+                    + prune_result.disabled_reconciliation_runs
+                ),
             }
         if role is ServiceRole.WORKER:
             worker_result = process_due_jobs(session, now=now)
@@ -133,6 +148,28 @@ def _run_once(role: ServiceRole, settings: Settings) -> dict[str, object]:
     raise ValueError(f"unsupported one-shot service role: {role}")
 
 
+def _persist_service_failure(
+    role: ServiceRole,
+    settings: Settings,
+    error: Exception,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """Persist a sanitized degraded heartbeat in a fresh transaction."""
+
+    with session_scope(settings) as session:
+        record_service_health(
+            session,
+            service=role.value,
+            now=now or datetime.now(UTC),
+            status="degraded",
+            details={
+                "reason": "service_iteration_failed",
+                "error_type": type(error).__name__,
+            },
+        )
+
+
 def run_service(role: ServiceRole, settings: Settings, *, once: bool = False) -> None:
     """Run a service role; `once` is deterministic for tests and maintenance."""
 
@@ -171,8 +208,12 @@ def run_service(role: ServiceRole, settings: Settings, *, once: bool = False) ->
         try:
             result = _run_once(role, settings)
             log.info("service_iteration_completed", **result)
-        except Exception:
+        except Exception as error:
             log.exception("service_iteration_failed")
+            try:
+                _persist_service_failure(role, settings, error)
+            except Exception:
+                log.exception("service_failure_health_persistence_failed")
         end_at = time.monotonic() + interval
         while not _StopState.requested and time.monotonic() < end_at:
             time.sleep(min(1.0, end_at - time.monotonic()))

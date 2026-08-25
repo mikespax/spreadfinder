@@ -375,9 +375,12 @@ def test_weekly_report_is_cost_aware_and_labels_counterfactuals(
         report = build_weekly_report(session, period_start=START, period_end=END)
         assert report["sample"]["filled_spreads"] == 1
         assert report["sample"]["fill_rate"] == "1"
+        assert report["sample"]["signal_to_fill_rate"] == "1"
+        assert report["sample"]["opening_order_intents"] == 1
         assert report["execution"]["average_requested_credit"] == "0.220000"
         assert report["execution"]["average_recorded_entry_credit"] == "0.200000"
         assert report["execution"]["fees_recorded_on_leg_fills"] == "0.020000"
+        assert report["execution"]["paired_entry_observations"] == 1
         assert report["performance"]["realized_pnl"] == "18.000000"
         assert report["performance"]["conservative_adjusted_pnl"] == "16.000000"
         assert report["performance"]["expectancy_per_spread"] == "18.000000"
@@ -393,6 +396,58 @@ def test_weekly_report_is_cost_aware_and_labels_counterfactuals(
             report["counterfactual_exit_policies"]["exit_at_50_percent"]["missing_positions"] == 1
         )
         assert any("actual fills" in item for item in report["limitations"])
+
+
+def test_weekly_fill_rate_uses_one_signal_cohort(sessions: sessionmaker[Session]) -> None:
+    with sessions.begin() as session:
+        position = _seed_completed_position(session)
+        signal = session.get(Signal, position.signal_id)
+        assert signal is not None
+        signal.signal_at = START - timedelta(seconds=1)
+
+        report = build_weekly_report(session, period_start=START, period_end=END)
+
+        assert report["sample"]["signals"] == 0
+        assert report["sample"]["opening_order_intents"] == 0
+        assert report["sample"]["filled_spreads"] == 0
+        assert report["sample"]["fill_rate"] is None
+        assert report["sample"]["signal_to_fill_rate"] is None
+
+
+def test_weekly_entry_pairing_joins_by_signal_and_excludes_duplicates(
+    sessions: sessionmaker[Session],
+) -> None:
+    with sessions.begin() as session:
+        position = _seed_completed_position(session)
+        original = session.scalar(
+            select(OrderIntent).where(OrderIntent.signal_id == position.signal_id)
+        )
+        assert original is not None
+        session.add(
+            OrderIntent(
+                signal_id=original.signal_id,
+                broker_adapter="synthetic",
+                paper_account="SYNTHETIC-PAPER",
+                action="open_credit",
+                quantity=1,
+                limit_price=Decimal("0.99"),
+                legs=original.legs,
+                client_order_id=f"duplicate-{uuid.uuid4().hex[:16]}",
+                idempotency_key=f"duplicate:{uuid.uuid4()}",
+                allowed_submission_start=original.allowed_submission_start,
+                allowed_submission_end=original.allowed_submission_end,
+                repricing_policy=original.repricing_policy,
+                desired_state=OrderDesiredState.TERMINAL,
+                created_at=original.created_at + timedelta(seconds=1),
+            )
+        )
+        session.flush()
+
+        report = build_weekly_report(session, period_start=START, period_end=END)
+
+        assert report["execution"]["paired_entry_observations"] == 1
+        assert report["execution"]["duplicate_opening_intents_excluded_from_pairing"] == 1
+        assert report["execution"]["average_requested_to_recorded_shortfall"] == "0.020000"
 
 
 def test_reports_require_ordered_timezone_aware_period(sessions: sessionmaker[Session]) -> None:

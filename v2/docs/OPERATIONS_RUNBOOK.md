@@ -76,6 +76,19 @@ record used for backup-age reporting.
 - If an entry order cannot be confirmed canceled, leave the kill switch active and run
   reconciliation continuously. Do not submit a replacement until terminal state is proven.
 
+### Operational telemetry retention and freshness
+
+- Repetitive service heartbeats are coalesced into five-minute observations. Status
+  transitions create new rows, and repeated degraded observations retain a failure count.
+- The scheduler removes only completed health-probe jobs older than seven days, routine
+  healthy/disabled service observations older than 30 days, and disabled-broker skip runs
+  older than 30 days. Failed jobs, degraded health, provider-specific health, broker
+  events, real reconciliation runs, and audit records are never pruned by this policy.
+- Scheduler and worker heartbeats are marked dead after 90 seconds. Reporter heartbeats
+  are stale after 180 seconds; broker, market-data, and earnings checks use the configured
+  reconciliation health-age threshold. Queue lag is reported separately from scheduler
+  heartbeat lag so worker backlog cannot masquerade as a dead scheduler.
+
 ## Deterministic smoke
 
 ```bash

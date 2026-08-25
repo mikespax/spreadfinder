@@ -11,7 +11,8 @@ from sqlalchemy.pool import StaticPool
 
 from spreadfinder.config import Settings
 from spreadfinder.db.base import Base
-from spreadfinder.web import PAPER_BANNER, create_app
+from spreadfinder.db.models import ProviderHealth
+from spreadfinder.web import PAPER_BANNER, create_app, system_health_snapshot
 from tests.test_reports import _seed_completed_position
 
 _TEST_TOKEN = "private-test-token"
@@ -119,3 +120,61 @@ def test_report_api_rejects_naive_and_reversed_ranges(sessions: sessionmaker[Ses
             headers=headers,
         )
         assert reversed_period.status_code == 422
+
+
+def test_health_snapshot_preserves_all_provider_names_and_detects_staleness(
+    sessions: sessionmaker[Session],
+) -> None:
+    now = datetime(2026, 8, 25, 12, 0, tzinfo=UTC)
+    with sessions.begin() as session:
+        session.add_all(
+            [
+                ProviderHealth(
+                    provider="earnings:confirmed",
+                    checked_at=now - timedelta(seconds=10),
+                    status="healthy",
+                    failure_count=0,
+                    details={},
+                ),
+                ProviderHealth(
+                    provider="market_data:fixture",
+                    checked_at=now - timedelta(seconds=121),
+                    status="healthy",
+                    failure_count=0,
+                    details={},
+                ),
+                ProviderHealth(
+                    provider="service:scheduler",
+                    checked_at=now - timedelta(seconds=91),
+                    status="healthy",
+                    failure_count=0,
+                    details={},
+                ),
+            ]
+        )
+        session.add_all(
+            ProviderHealth(
+                provider="service:worker",
+                checked_at=now - timedelta(seconds=1, microseconds=index),
+                status="healthy",
+                failure_count=0,
+                details={"index": index},
+            )
+            for index in range(201)
+        )
+        session.flush()
+
+        health = system_health_snapshot(session, _settings(), now)
+
+        provider_names = {item["provider"] for item in health["providers"]}
+        assert provider_names == {
+            "earnings:confirmed",
+            "market_data:fixture",
+            "service:scheduler",
+            "service:worker",
+        }
+        assert health["earnings_provider_health"] == "healthy"
+        assert health["market_data_health"] == "stale"
+        assert health["scheduler_health"] == "dead"
+        assert health["scheduler_lag_seconds"] == 61.0
+        assert health["worker_health"] == "healthy"
