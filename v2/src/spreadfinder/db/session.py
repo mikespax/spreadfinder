@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,6 +16,7 @@ def build_session_factory(settings: Settings | None = None) -> sessionmaker[Sess
     return sessionmaker(bind=build_engine(settings), expire_on_commit=False)
 
 
+@contextmanager
 def session_scope(settings: Settings | None = None) -> Iterator[Session]:
     factory = build_session_factory(settings)
     with factory.begin() as session:

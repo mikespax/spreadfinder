@@ -5,6 +5,7 @@ from spreadfinder.db.base import Base
 def test_required_ledger_tables_are_declared() -> None:
     required = {
         "earnings_event_revision",
+        "earnings_event",
         "strategy_version",
         "risk_policy_version",
         "market_snapshot",
@@ -12,9 +13,11 @@ def test_required_ledger_tables_are_declared() -> None:
         "candidate",
         "signal",
         "order_intent",
+        "order_intent_leg",
         "broker_event",
         "fill",
         "position",
+        "position_leg",
         "position_mark",
         "durable_job",
         "job_attempt",

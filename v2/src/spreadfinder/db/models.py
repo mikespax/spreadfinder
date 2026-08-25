@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -11,9 +11,11 @@ from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -21,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -51,19 +54,41 @@ class CreatedAt:
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class EarningsEvent(CreatedAt, Base):
+    """Stable provider event identity shared by every point-in-time revision."""
+
+    __tablename__ = "earnings_event"
+    __table_args__ = (UniqueConstraint("provider", "provider_event_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    provider_event_id: Mapped[str] = mapped_column(String(256), nullable=False)
+
+
 class EarningsEventRevision(UuidPk, CreatedAt, Base):
     __tablename__ = "earnings_event_revision"
     __table_args__ = (
         UniqueConstraint("logical_event_id", "revision_number"),
+        UniqueConstraint("id", "logical_event_id"),
+        Index(
+            "uq_earnings_current_logical_event",
+            "logical_event_id",
+            unique=True,
+            postgresql_where=text("superseded_at IS NULL"),
+        ),
         Index("ix_earnings_current_symbol", "symbol", "superseded_at"),
     )
 
-    logical_event_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
+    logical_event_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("earnings_event.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
     symbol: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     provider: Mapped[str] = mapped_column(String(64), nullable=False)
     provider_event_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    source_revision: Mapped[str | None] = mapped_column(String(128))
     fiscal_period: Mapped[str | None] = mapped_column(String(64))
+    scheduled_date: Mapped[date] = mapped_column(Date, nullable=False)
     scheduled_release_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     session: Mapped[EarningsSession] = mapped_column(Enum(EarningsSession), nullable=False)
     confirmation: Mapped[ConfirmationClass] = mapped_column(Enum(ConfirmationClass), nullable=False)
@@ -118,6 +143,7 @@ class MarketSnapshot(UuidPk, CreatedAt, Base):
 
     symbol: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     snapshot_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    provider_response_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     source: Mapped[str] = mapped_column(String(64), nullable=False)
     feed_type: Mapped[FeedType] = mapped_column(Enum(FeedType), nullable=False)
     entitlement: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -142,8 +168,9 @@ class MarketSnapshot(UuidPk, CreatedAt, Base):
 class OptionLegSnapshot(UuidPk, Base):
     __tablename__ = "option_leg_snapshot"
     __table_args__ = (
-        UniqueConstraint("snapshot_id", "occ_symbol"),
-        CheckConstraint("multiplier > 0", name="positive_multiplier"),
+        UniqueConstraint("snapshot_id", "occ_symbol", name="uq_option_leg_snapshot_occ"),
+        UniqueConstraint("snapshot_id", "id", name="uq_option_leg_snapshot_identity"),
+        CheckConstraint("multiplier IS NULL OR multiplier > 0", name="positive_multiplier"),
         CheckConstraint("bid IS NULL OR ask IS NULL OR bid <= ask", name="valid_quote_order"),
     )
 
@@ -155,7 +182,7 @@ class OptionLegSnapshot(UuidPk, Base):
     option_type: Mapped[OptionType] = mapped_column(Enum(OptionType), nullable=False)
     strike: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
     expiration: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    multiplier: Mapped[int] = mapped_column(Integer, nullable=False)
+    multiplier: Mapped[int | None] = mapped_column(Integer)
     bid: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
     ask: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
     bid_size: Mapped[int | None] = mapped_column(Integer)
@@ -172,6 +199,8 @@ class OptionLegSnapshot(UuidPk, Base):
     trade_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     greeks_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     source_feed: Mapped[str] = mapped_column(String(64), nullable=False)
+    broker_supported: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    corporate_action_flags: Mapped[list[str]] = mapped_column(JSON, default=list)
 
     snapshot: Mapped[MarketSnapshot] = relationship(back_populates="option_legs")
 
@@ -186,8 +215,21 @@ class Candidate(UuidPk, CreatedAt, Base):
             "short_leg_id",
             "long_leg_id",
         ),
+        UniqueConstraint("id", "event_revision_id", "strategy_version_id"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "short_leg_id"],
+            ["option_leg_snapshot.snapshot_id", "option_leg_snapshot.id"],
+            ondelete="RESTRICT",
+            name="fk_candidate_short_leg_snapshot",
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "long_leg_id"],
+            ["option_leg_snapshot.snapshot_id", "option_leg_snapshot.id"],
+            ondelete="RESTRICT",
+            name="fk_candidate_long_leg_snapshot",
+        ),
+        CheckConstraint("short_leg_id <> long_leg_id", name="distinct_candidate_legs"),
         CheckConstraint("spread_width > 0", name="positive_width"),
-        CheckConstraint("maximum_loss > 0", name="positive_maximum_loss"),
     )
 
     event_revision_id: Mapped[uuid.UUID] = mapped_column(
@@ -196,16 +238,13 @@ class Candidate(UuidPk, CreatedAt, Base):
     strategy_version_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("strategy_version.id", ondelete="RESTRICT"), index=True
     )
+    strategy_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     snapshot_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("market_snapshot.id", ondelete="RESTRICT"), index=True
     )
     side: Mapped[SpreadSide] = mapped_column(Enum(SpreadSide), nullable=False)
-    short_leg_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("option_leg_snapshot.id", ondelete="RESTRICT")
-    )
-    long_leg_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("option_leg_snapshot.id", ondelete="RESTRICT")
-    )
+    short_leg_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    long_leg_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     spread_width: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
     conservative_displayed_credit: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
     mid_credit: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
@@ -213,15 +252,17 @@ class Candidate(UuidPk, CreatedAt, Base):
     maximum_profit: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
     maximum_loss: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
     return_on_risk: Mapped[Decimal] = mapped_column(Numeric(18, 8), nullable=False)
-    short_delta: Mapped[Decimal] = mapped_column(Numeric(18, 8), nullable=False)
+    short_delta: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
     delta_provenance: Mapped[str] = mapped_column(String(64), nullable=False)
     expected_move: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    implied_move_metadata: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     distance_beyond_expected_move: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
     liquidity_metrics: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     quote_width_metrics: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     eligible: Mapped[bool] = mapped_column(Boolean, nullable=False)
     rejection_reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
     rank_components: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    selection_context: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     selection_rank: Mapped[int | None] = mapped_column(Integer)
 
 
@@ -230,18 +271,23 @@ class Signal(UuidPk, CreatedAt, Base):
     __table_args__ = (
         UniqueConstraint("idempotency_key"),
         UniqueConstraint("logical_event_id", "strategy_version_id"),
+        UniqueConstraint("id", "event_revision_id", "logical_event_id", "strategy_version_id"),
+        ForeignKeyConstraint(
+            ["candidate_id", "event_revision_id", "strategy_version_id"],
+            ["candidate.id", "candidate.event_revision_id", "candidate.strategy_version_id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["event_revision_id", "logical_event_id"],
+            ["earnings_event_revision.id", "earnings_event_revision.logical_event_id"],
+            ondelete="RESTRICT",
+        ),
     )
 
-    candidate_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("candidate.id", ondelete="RESTRICT"), unique=True
-    )
-    event_revision_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("earnings_event_revision.id", ondelete="RESTRICT")
-    )
+    candidate_id: Mapped[uuid.UUID] = mapped_column(Uuid, unique=True, nullable=False)
+    event_revision_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     logical_event_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
-    strategy_version_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("strategy_version.id", ondelete="RESTRICT")
-    )
+    strategy_version_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     risk_policy_version_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("risk_policy_version.id", ondelete="RESTRICT")
     )
@@ -283,6 +329,32 @@ class OrderIntent(UuidPk, CreatedAt, Base):
     )
     repricing_policy: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     desired_state: Mapped[OrderDesiredState] = mapped_column(Enum(OrderDesiredState))
+
+
+class OrderIntentLeg(UuidPk, Base):
+    """Normalized one-to-one combination leg definition."""
+
+    __tablename__ = "order_intent_leg"
+    __table_args__ = (
+        UniqueConstraint("order_intent_id", "leg_number", name="uq_order_intent_leg_number"),
+        UniqueConstraint("order_intent_id", "occ_symbol", name="uq_order_intent_leg_occ"),
+        CheckConstraint("leg_number IN (1, 2)", name="two_leg_vertical_only"),
+        CheckConstraint("ratio_quantity = 1", name="one_to_one_leg_ratio"),
+        CheckConstraint("multiplier > 0", name="positive_order_leg_multiplier"),
+        CheckConstraint("side IN ('buy', 'sell')", name="valid_order_leg_side"),
+    )
+
+    order_intent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("order_intent.id", ondelete="RESTRICT"), index=True
+    )
+    leg_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    occ_symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    option_type: Mapped[OptionType] = mapped_column(Enum(OptionType), nullable=False)
+    strike: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
+    expiration: Mapped[date] = mapped_column(Date, nullable=False)
+    multiplier: Mapped[int] = mapped_column(Integer, nullable=False)
+    side: Mapped[str] = mapped_column(String(8), nullable=False)
+    ratio_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
 class BrokerEvent(UuidPk, CreatedAt, Base):
@@ -330,17 +402,28 @@ class Position(UuidPk, CreatedAt, Base):
     __tablename__ = "position"
     __table_args__ = (
         UniqueConstraint("logical_event_id", "strategy_version_id", "paper_account"),
+        ForeignKeyConstraint(
+            ["event_revision_id", "logical_event_id"],
+            ["earnings_event_revision.id", "earnings_event_revision.logical_event_id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["signal_id", "event_revision_id", "logical_event_id", "strategy_version_id"],
+            [
+                "signal.id",
+                "signal.event_revision_id",
+                "signal.logical_event_id",
+                "signal.strategy_version_id",
+            ],
+            ondelete="RESTRICT",
+        ),
         CheckConstraint("open_quantity >= 0", name="nonnegative_open_quantity"),
     )
 
-    event_revision_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("earnings_event_revision.id", ondelete="RESTRICT")
-    )
+    event_revision_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     logical_event_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
-    strategy_version_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("strategy_version.id", ondelete="RESTRICT")
-    )
-    signal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("signal.id", ondelete="RESTRICT"))
+    strategy_version_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    signal_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     broker_adapter: Mapped[str] = mapped_column(String(32), nullable=False)
     paper_account: Mapped[str] = mapped_column(String(128), nullable=False)
     open_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -356,6 +439,26 @@ class Position(UuidPk, CreatedAt, Base):
     broker_reported_pnl: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
     conservative_adjusted_pnl: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
     reconciliation_state: Mapped[str] = mapped_column(String(32), default="pending")
+
+
+class PositionLeg(UuidPk, Base):
+    """Broker-reconciled signed contract quantities for one logical position."""
+
+    __tablename__ = "position_leg"
+    __table_args__ = (
+        UniqueConstraint("position_id", "occ_symbol"),
+        CheckConstraint("multiplier > 0", name="positive_position_leg_multiplier"),
+    )
+
+    position_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("position.id", ondelete="RESTRICT"), index=True
+    )
+    occ_symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    option_type: Mapped[OptionType] = mapped_column(Enum(OptionType), nullable=False)
+    strike: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
+    expiration: Mapped[date] = mapped_column(Date, nullable=False)
+    multiplier: Mapped[int] = mapped_column(Integer, nullable=False)
+    signed_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class PositionMark(UuidPk, CreatedAt, Base):
@@ -385,17 +488,21 @@ class DurableJob(UuidPk, CreatedAt, Base):
         Index("ix_job_claim", "state", "next_attempt_at", "lease_expires_at"),
         CheckConstraint("attempts >= 0", name="nonnegative_attempts"),
         CheckConstraint("max_attempts > 0", name="positive_max_attempts"),
+        CheckConstraint("lease_generation >= 0", name="nonnegative_lease_generation"),
     )
 
     job_type: Mapped[str] = mapped_column(String(64), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(160), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     state: Mapped[JobState] = mapped_column(Enum(JobState), default=JobState.PENDING)
     priority: Mapped[int] = mapped_column(Integer, default=100)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     max_attempts: Mapped[int] = mapped_column(Integer, default=5)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     leased_by: Mapped[str | None] = mapped_column(String(128))
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    lease_generation: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -403,6 +510,7 @@ class DurableJob(UuidPk, CreatedAt, Base):
 
 class JobAttempt(UuidPk, CreatedAt, Base):
     __tablename__ = "job_attempt"
+    __table_args__ = (UniqueConstraint("job_id", "attempt_number"),)
 
     job_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("durable_job.id", ondelete="RESTRICT"), index=True

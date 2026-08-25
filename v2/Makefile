@@ -25,6 +25,8 @@ test:
 	$(UV) run pytest -m "not integration and not e2e" --cov=spreadfinder --cov-report=term-missing
 
 test-integration:
+	@test -n "$${SPREADFINDER_TEST_DATABASE_URL:-}" || \
+		{ echo "SPREADFINDER_TEST_DATABASE_URL is required" >&2; exit 2; }
 	$(UV) run pytest -m integration
 
 test-safety:

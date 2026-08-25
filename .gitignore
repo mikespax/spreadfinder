@@ -39,6 +39,8 @@ instance/
 migrations/
 !v2/migrations/
 !v2/migrations/**
+v2/migrations/**/__pycache__/
+v2/migrations/**/*.pyc
 
 # Results
 results/

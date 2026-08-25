@@ -4,7 +4,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +35,7 @@ class Settings(BaseSettings):
         env_file=None,
         extra="forbid",
         case_sensitive=False,
+        frozen=True,
     )
 
     database_url: SecretStr = SecretStr(
@@ -63,10 +64,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_paper_boundary(self) -> Self:
-        normalized_url = self.alpaca_base_url.rstrip("/")
-        if normalized_url not in ALLOWED_ALPACA_PAPER_URLS:
+        if self.alpaca_base_url not in ALLOWED_ALPACA_PAPER_URLS:
             raise ValueError("alpaca_base_url is not an explicitly allowlisted paper endpoint")
-        self.alpaca_base_url = normalized_url
 
         if self.broker_level is BrokerOperationalLevel.PAPER_ORDER_ENABLED:
             if self.execution_mode is not ExecutionMode.PAPER:
@@ -83,6 +82,11 @@ class Settings(BaseSettings):
                 )
         return self
 
+    @field_validator("alpaca_base_url", mode="before")
+    @classmethod
+    def normalize_alpaca_base_url(cls, value: object) -> object:
+        return value.rstrip("/") if isinstance(value, str) else value
+
     def assert_external_paper_order_allowed(self, account_id: str, base_url: str) -> None:
         """Recheck every independent gate immediately before transmission."""
 
@@ -94,10 +98,12 @@ class Settings(BaseSettings):
             raise PermissionError("external paper-order gate is disabled")
         if self.deployment_kill_switch:
             raise PermissionError("deployment kill switch is active")
-        if base_url.rstrip("/") not in ALLOWED_ALPACA_PAPER_URLS:
-            raise PermissionError("broker URL is not allowlisted")
+        if base_url.rstrip("/") != self.alpaca_base_url:
+            raise PermissionError("broker URL does not match the validated configured endpoint")
+        if account_id != self.alpaca_account_id:
+            raise PermissionError("paper account does not match the validated configured account")
         if account_id not in self.paper_account_allowlist:
-            raise PermissionError("paper account is not allowlisted")
+            raise PermissionError("configured paper account is not allowlisted")
 
 
 @lru_cache(maxsize=1)

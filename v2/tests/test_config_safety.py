@@ -68,3 +68,38 @@ def test_all_gates_can_enable_only_allowlisted_paper_account() -> None:
     settings.assert_external_paper_order_allowed("PAPER-1", settings.alpaca_base_url)
     with pytest.raises(PermissionError):
         settings.assert_external_paper_order_allowed("PAPER-2", settings.alpaca_base_url)
+
+
+def test_runtime_account_must_equal_configured_account_even_if_both_allowlisted() -> None:
+    settings = Settings(
+        broker_level="paper_order_enabled",
+        execution_mode="paper",
+        allow_external_paper_orders=True,
+        deployment_kill_switch=False,
+        alpaca_account_id="EXPECTED-A",
+        paper_account_allowlist_csv="EXPECTED-A,OTHER-B",
+    )
+    with pytest.raises(PermissionError, match="configured account"):
+        settings.assert_external_paper_order_allowed("OTHER-B", settings.alpaca_base_url)
+
+
+def test_settings_cannot_be_mutated_after_validation() -> None:
+    settings = Settings()
+    with pytest.raises(ValidationError):
+        settings.alpaca_base_url = "https://api.alpaca.markets"
+
+
+def test_runtime_url_must_equal_configured_paper_url() -> None:
+    settings = Settings(
+        broker_level="paper_order_enabled",
+        execution_mode="paper",
+        allow_external_paper_orders=True,
+        deployment_kill_switch=False,
+        alpaca_account_id="PAPER-1",
+        paper_account_allowlist_csv="PAPER-1",
+        alpaca_base_url="https://paper-api.alpaca.markets",
+    )
+    with pytest.raises(PermissionError, match="configured endpoint"):
+        settings.assert_external_paper_order_allowed(
+            "PAPER-1", "https://broker-api.sandbox.alpaca.markets"
+        )
