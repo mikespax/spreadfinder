@@ -1,0 +1,25 @@
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "client_order_id": "sfv2-fixture-order",
+  "account_id": "PAPER-ACCOUNT-FIXTURE",
+  "status": "accepted",
+  "qty": "1",
+  "filled_qty": "0",
+  "limit_price": "-0.20",
+  "filled_avg_price": null,
+  "submitted_at": "2026-08-25T19:40:00Z",
+  "updated_at": "2026-08-25T19:40:01Z",
+  "order_class": "mleg",
+  "legs": [
+    {
+      "symbol": "ACME  260828P00090000",
+      "side": "sell",
+      "position_intent": "sell_to_open"
+    },
+    {
+      "symbol": "ACME  260828P00088000",
+      "side": "buy",
+      "position_intent": "buy_to_open"
+    }
+  ]
+}

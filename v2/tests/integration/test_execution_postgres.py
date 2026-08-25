@@ -693,3 +693,39 @@ def test_broker_fill_side_mismatch_activates_reconciliation_kill_switch(
         assert "broker_fill_conflict" in {str(item["type"]) for item in result.discrepancies}
         risk = session.scalar(select(RiskState).where(RiskState.scope == "global"))
         assert risk is not None and risk.active_kill_switch
+
+
+def test_fill_without_client_order_id_correlates_by_known_broker_order_id(
+    sessions: sessionmaker[Session],
+) -> None:
+    unique = uuid.uuid4().hex[:8]
+    broker = SyntheticPaperBroker(
+        DeterministicClock(NOW), scenario=SyntheticScenario.immediate_fill()
+    )
+    with sessions.begin() as session:
+        intent, _ = _prepare(session, unique)
+        _prime_reconciliation(session, broker)
+        submit_synthetic_or_recover(
+            session,
+            intent=intent,
+            broker=broker,
+            now=NOW,
+            deployment_kill_switch_active=False,
+        )
+        broker._activities = [
+            replace(activity, client_order_id=None)
+            if activity.activity_type.value in {"fill", "fee"}
+            else activity
+            for activity in broker._activities
+        ]
+        result = reconcile_broker_state(
+            session, broker=broker, paper_account="SYNTHETIC-PAPER", now=NOW
+        )
+        assert result.run.status == "success"
+        assert len(result.created_positions) == 1
+        assert (
+            session.scalar(
+                select(func.count()).select_from(Fill).where(Fill.order_intent_id == intent.id)
+            )
+            == 2
+        )

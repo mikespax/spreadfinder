@@ -1,0 +1,19 @@
+[
+  {
+    "id": "activity-fill-1",
+    "activity_type": "FILL",
+    "order_id": "11111111-1111-4111-8111-111111111111",
+    "symbol": "ACME  260828P00090000",
+    "side": "sell",
+    "qty": "1",
+    "price": "0.30",
+    "transaction_time": "2026-08-25T19:41:00Z"
+  },
+  {
+    "id": "activity-expiry-1",
+    "activity_type": "OPEXP",
+    "symbol": "ACME  260828P00090000",
+    "qty": "1",
+    "date": "2026-08-28"
+  }
+]

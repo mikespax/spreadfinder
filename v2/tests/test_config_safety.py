@@ -26,6 +26,7 @@ def test_live_like_modes_are_rejected(mode: str) -> None:
     "url",
     [
         "https://api.alpaca.markets",
+        "https://broker-api.sandbox.alpaca.markets",
         "https://example.invalid",
         "http://paper-api.alpaca.markets",
     ],
@@ -68,6 +69,22 @@ def test_all_gates_can_enable_only_allowlisted_paper_account() -> None:
     settings.assert_external_paper_order_allowed("PAPER-1", settings.alpaca_base_url)
     with pytest.raises(PermissionError):
         settings.assert_external_paper_order_allowed("PAPER-2", settings.alpaca_base_url)
+
+
+def test_deployment_kill_blocks_entry_but_not_explicit_risk_reduction() -> None:
+    settings = Settings(
+        broker_level="paper_order_enabled",
+        execution_mode="paper",
+        allow_external_paper_orders=True,
+        deployment_kill_switch=True,
+        alpaca_account_id="PAPER-1",
+        paper_account_allowlist_csv="PAPER-1",
+    )
+    with pytest.raises(PermissionError, match="kill switch"):
+        settings.assert_external_paper_order_allowed("PAPER-1", settings.alpaca_base_url)
+    settings.assert_external_paper_order_allowed(
+        "PAPER-1", settings.alpaca_base_url, risk_reducing=True
+    )
 
 
 def test_runtime_account_must_equal_configured_account_even_if_both_allowlisted() -> None:

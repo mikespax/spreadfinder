@@ -22,7 +22,6 @@ class BrokerOperationalLevel(StrEnum):
 ALLOWED_ALPACA_PAPER_URLS = frozenset(
     {
         "https://paper-api.alpaca.markets",
-        "https://broker-api.sandbox.alpaca.markets",
     }
 )
 
@@ -76,10 +75,6 @@ class Settings(BaseSettings):
                 raise ValueError("paper_order_enabled requires an explicit paper account ID")
             if self.alpaca_account_id not in self.paper_account_allowlist:
                 raise ValueError("paper account ID is not allowlisted")
-            if self.deployment_kill_switch:
-                raise ValueError(
-                    "paper_order_enabled requires the deployment kill switch to be clear"
-                )
         return self
 
     @field_validator("alpaca_base_url", mode="before")
@@ -87,7 +82,9 @@ class Settings(BaseSettings):
     def normalize_alpaca_base_url(cls, value: object) -> object:
         return value.rstrip("/") if isinstance(value, str) else value
 
-    def assert_external_paper_order_allowed(self, account_id: str, base_url: str) -> None:
+    def assert_external_paper_order_allowed(
+        self, account_id: str, base_url: str, *, risk_reducing: bool = False
+    ) -> None:
         """Recheck every independent gate immediately before transmission."""
 
         if self.execution_mode is not ExecutionMode.PAPER:
@@ -96,7 +93,7 @@ class Settings(BaseSettings):
             raise PermissionError("broker operational level does not permit paper orders")
         if not self.allow_external_paper_orders:
             raise PermissionError("external paper-order gate is disabled")
-        if self.deployment_kill_switch:
+        if self.deployment_kill_switch and not risk_reducing:
             raise PermissionError("deployment kill switch is active")
         if base_url.rstrip("/") != self.alpaca_base_url:
             raise PermissionError("broker URL does not match the validated configured endpoint")

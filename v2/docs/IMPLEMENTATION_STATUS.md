@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Phase 4 — autonomous synthetic lifecycle complete; gated external adapter hardening is next.
+Phase 5 — disabled Alpaca paper adapter complete; private operations surface is next.
 
 ## Completed
 
@@ -32,6 +32,14 @@ Phase 4 — autonomous synthetic lifecycle complete; gated external adapter hard
 - Resolved independent review findings for wrong-direction/unequal exposure, regressed
   order events, fill-side contradictions, stale recovered orders, mark lookahead, and
   incomplete counterfactual sampling.
+- Added a direct typed Alpaca paper Trading API adapter with disabled, read-only, and
+  explicitly gated paper-order levels; no external request or order was transmitted.
+- Added a fixed paper-origin allowlist, account allowlist, permit-bound multi-leg request
+  construction, ownership checks for replace/cancel, timeout recovery by client order ID,
+  polling reconciliation, activity pagination, sanitized fixtures, and diagnostics.
+- Resolved independent broker review findings for injected live origins, replayable or
+  mutable permits, compact OCC symbols, missing client IDs, contract-level positions,
+  rare states, account approval levels, fee activity, and risk-reducing cancellation.
 
 ## Commit hashes
 
@@ -40,7 +48,8 @@ Phase 4 — autonomous synthetic lifecycle complete; gated external adapter hard
 - Phase 1: `10e56817cc9a3033a6ba0794861f741acf280612`
 - Phase 2: `1ca20af`
 - Phase 3: `1c0ee9a`
-- Phase 4: recorded after this coherent commit.
+- Phase 4: `b3735876d5cb0e70ff59ba981eef9f5982fa03c1`
+- Phase 5: recorded after this coherent commit.
 
 ## Verification commands
 
@@ -58,7 +67,9 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 - The legacy virtual environment is broken and is intentionally not repaired.
 - No external earnings feed is eligible or tested.
 - No external broker account or entitlement is tested.
-- External paper adapter remains disabled and is not yet accepted for a canary.
+- The Alpaca adapter is fixture-tested and disabled by default; read-only diagnostics,
+  market-data entitlement, polling behavior, and paper fills remain externally unverified.
+- Alpaca broker streaming is not implemented; the initial adapter uses bounded polling.
 
 ## External blockers
 
@@ -77,6 +88,6 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 
 ## Next exact action
 
-Finish the Alpaca paper adapter hardening against the independent broker-contract
-review, keep it disabled, then implement reports, private dashboard, service loops,
-Compose smoke test, backup/restore, and private deployment.
+Implement reports, private dashboard, durable service loops, Compose smoke test,
+backup/restore, and private localhost deployment. Keep all external broker mutation
+disabled and stop before the owner-controlled canary.

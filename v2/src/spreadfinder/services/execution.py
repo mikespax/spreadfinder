@@ -645,7 +645,7 @@ def assemble_submission_permit(
     health_age = (now - health.checked_at.astimezone(UTC)).total_seconds()
     if (
         not health.connected
-        or not health.stream_connected
+        or (not health.stream_connected and "polling_only" not in health.details)
         or health_age < 0
         or health_age > maximum_broker_health_age_seconds
     ):
@@ -819,6 +819,7 @@ def submit_synthetic_or_recover(
             BrokerOrderState.WORKING,
             BrokerOrderState.PARTIALLY_FILLED,
             BrokerOrderState.CANCEL_PENDING,
+            BrokerOrderState.REPLACE_PENDING,
         }:
             recovery_permit = assemble_submission_permit(
                 session,
@@ -1517,7 +1518,7 @@ def reconcile_broker_state(
             )
             continue
         try:
-            ingest_order_snapshot(
+            persisted_order_event = ingest_order_snapshot(
                 session, intent=intent, broker_adapter=broker.name, snapshot=order
             )
         except BrokerStateConflict as exc:
@@ -1529,6 +1530,14 @@ def reconcile_broker_state(
                 }
             )
             continue
+        if order.state is BrokerOrderState.UNKNOWN:
+            discrepancies.append(
+                {
+                    "type": "unknown_broker_order_state",
+                    "broker_order_id": order.broker_order_id,
+                    "event_id": str(persisted_order_event.id),
+                }
+            )
         try:
             ingest_broker_activities(
                 session, intent=intent, broker=broker, since=now - activity_lookback

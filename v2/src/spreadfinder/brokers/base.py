@@ -34,6 +34,8 @@ class BrokerOrderState(StrEnum):
     PARTIALLY_FILLED = "partially_filled"
     FILLED = "filled"
     CANCEL_PENDING = "cancel_pending"
+    REPLACE_PENDING = "replace_pending"
+    REPLACED = "replaced"
     CANCELED = "canceled"
     REJECTED = "rejected"
     EXPIRED = "expired"
@@ -169,6 +171,7 @@ class BrokerAccountSnapshot:
     buying_power: Decimal
     paper: bool
     observed_at: datetime
+    approved_options_level: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

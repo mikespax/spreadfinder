@@ -1,0 +1,8 @@
+{
+  "id": "PAPER-ACCOUNT-FIXTURE",
+  "status": "ACTIVE",
+  "buying_power": "100000.00",
+  "options_buying_power": "25000.00",
+  "options_approved_level": 3,
+  "options_trading_level": 3
+}
