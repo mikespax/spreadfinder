@@ -1,0 +1,42 @@
+SHELL := /bin/bash
+UV := .venv/bin/uv
+
+.PHONY: sync format format-check lint typecheck test test-integration test-safety e2e-synthetic compose-validate smoke
+
+sync:
+	python3 -m venv .venv
+	.venv/bin/python -m pip install --disable-pip-version-check uv
+	$(UV) sync --frozen
+
+format:
+	$(UV) run ruff format src tests migrations
+	$(UV) run ruff check --fix src tests migrations
+
+format-check:
+	$(UV) run ruff format --check src tests migrations
+
+lint:
+	$(UV) run ruff check src tests migrations
+
+typecheck:
+	$(UV) run mypy src
+
+test:
+	$(UV) run pytest -m "not integration and not e2e" --cov=spreadfinder --cov-report=term-missing
+
+test-integration:
+	$(UV) run pytest -m integration
+
+test-safety:
+	$(UV) run pytest -m safety
+
+e2e-synthetic:
+	$(UV) run pytest -m e2e -vv
+
+compose-validate:
+	SPREADFINDER_DB_PASSWORD=compose-validation-only \
+	SPREADFINDER_DASHBOARD_TOKEN=compose-validation-only \
+	docker compose -p spreadfinder-paper-v2 -f compose.yaml config --quiet
+
+smoke:
+	./scripts/smoke.sh

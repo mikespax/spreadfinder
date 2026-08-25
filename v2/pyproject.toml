@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spreadfinder-v2"
+version = "0.1.0"
+description = "Paper-only earnings credit-spread research system"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary research software" }
+dependencies = [
+  "alembic>=1.15,<2",
+  "exchange-calendars>=4.10,<5",
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
+  "jinja2>=3.1,<4",
+  "prometheus-client>=0.22,<1",
+  "psycopg[binary]>=3.2,<4",
+  "pydantic-settings>=2.9,<3",
+  "sqlalchemy>=2.0.40,<3",
+  "structlog>=25.4,<26",
+  "tenacity>=9.1,<10",
+  "typer>=0.16,<1",
+  "uvicorn[standard]>=0.34,<1",
+]
+
+[dependency-groups]
+dev = [
+  "hypothesis>=6.135,<7",
+  "mypy>=1.16,<2",
+  "pytest>=8.4,<9",
+  "pytest-asyncio>=1.0,<2",
+  "pytest-cov>=6.2,<7",
+  "ruff>=0.12,<1",
+]
+
+[project.scripts]
+spreadfinder = "spreadfinder.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spreadfinder"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-config --strict-markers"
+testpaths = ["tests"]
+markers = [
+  "integration: requires PostgreSQL or service integration",
+  "safety: paper-only safety boundary tests",
+  "e2e: complete synthetic lifecycle tests",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["spreadfinder"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "S", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S105", "S106", "S108"]
+"migrations/**/*.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["spreadfinder"]
+warn_unused_ignores = true
+
+[tool.uv]
+default-groups = ["dev"]

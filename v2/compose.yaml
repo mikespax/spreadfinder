@@ -1,0 +1,82 @@
+name: spreadfinder-paper-v2
+
+x-app: &app
+  build:
+    context: .
+  restart: unless-stopped
+  environment: &app-env
+    SPREADFINDER_DATABASE_URL: postgresql+psycopg://spreadfinder:${SPREADFINDER_DB_PASSWORD:?set SPREADFINDER_DB_PASSWORD}@db:5432/spreadfinder
+    SPREADFINDER_EXECUTION_MODE: simulated
+    SPREADFINDER_BROKER_LEVEL: disabled
+    SPREADFINDER_ALPACA_BASE_URL: https://paper-api.alpaca.markets
+    SPREADFINDER_ALLOW_EXTERNAL_PAPER_ORDERS: "false"
+    SPREADFINDER_PAPER_ACCOUNT_ALLOWLIST_CSV: ""
+    SPREADFINDER_DEPLOYMENT_KILL_SWITCH: "true"
+    SPREADFINDER_BIND_HOST: 0.0.0.0
+    SPREADFINDER_PORT: "8766"
+    SPREADFINDER_DASHBOARD_TOKEN: ${SPREADFINDER_DASHBOARD_TOKEN:?set SPREADFINDER_DASHBOARD_TOKEN}
+    SPREADFINDER_LOG_LEVEL: INFO
+  depends_on:
+    db:
+      condition: service_healthy
+  networks: [spreadfinder-private]
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  db:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: spreadfinder
+      POSTGRES_USER: spreadfinder
+      POSTGRES_PASSWORD: ${SPREADFINDER_DB_PASSWORD:?set SPREADFINDER_DB_PASSWORD}
+    volumes:
+      - spreadfinder-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spreadfinder -d spreadfinder"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [spreadfinder-private]
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    <<: *app
+    command: ["service", "api"]
+    ports:
+      - "127.0.0.1:8766:8766"
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/spreadfinder", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  scheduler:
+    <<: *app
+    command: ["service", "scheduler"]
+
+  worker:
+    <<: *app
+    command: ["service", "worker"]
+
+  reconciler:
+    <<: *app
+    command: ["service", "reconciler"]
+
+  reporter:
+    <<: *app
+    command: ["service", "reporter"]
+
+networks:
+  spreadfinder-private:
+    internal: true
+
+volumes:
+  spreadfinder-db:
+    name: spreadfinder-paper-v2-db
