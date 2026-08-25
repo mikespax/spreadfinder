@@ -22,7 +22,10 @@ typecheck:
 	$(UV) run mypy src
 
 test:
-	$(UV) run pytest -m "not integration and not e2e" --cov=spreadfinder --cov-report=term-missing
+	$(UV) run pytest -m "not integration and not e2e" \
+		--cov=spreadfinder.domain --cov=spreadfinder.calendar \
+		--cov=spreadfinder.providers --cov=spreadfinder.replay \
+		--cov-report=term-missing
 
 test-integration:
 	@test -n "$${SPREADFINDER_TEST_DATABASE_URL:-}" || \

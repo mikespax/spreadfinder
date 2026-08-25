@@ -311,7 +311,7 @@ class OrderIntent(UuidPk, CreatedAt, Base):
     )
 
     signal_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("signal.id", ondelete="RESTRICT"), unique=True, index=True
+        ForeignKey("signal.id", ondelete="RESTRICT"), index=True
     )
     broker_adapter: Mapped[str] = mapped_column(String(32), nullable=False)
     paper_account: Mapped[str] = mapped_column(String(128), nullable=False)

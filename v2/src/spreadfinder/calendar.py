@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from functools import cached_property
-from typing import Any
+from typing import Any, cast
 
 import exchange_calendars  # type: ignore[import-untyped]
 
@@ -80,11 +80,11 @@ class USMarketCalendar:
         result = value.to_pydatetime()
         if result.tzinfo is None:
             result = result.replace(tzinfo=UTC)
-        return result.astimezone(UTC)
+        return cast(datetime, result.astimezone(UTC))
 
     @staticmethod
     def _to_date(value: Any) -> date:
-        return value.date()
+        return cast(date, value.date())
 
     def is_session(self, session_date: date) -> bool:
         return bool(self._calendar.is_session(session_date.isoformat()))

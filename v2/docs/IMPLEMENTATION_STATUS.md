@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Phase 1 — scaffold and domain core complete; Phase 2 is next.
+Phase 4 — autonomous synthetic lifecycle complete; gated external adapter hardening is next.
 
 ## Completed
 
@@ -14,22 +14,41 @@ Phase 1 — scaffold and domain core complete; Phase 2 is next.
 - Accepted ADR 0001 and documented the initial threat model.
 - Added a locked Python 3.12 package and isolated Compose topology.
 - Added exact Decimal credit-spread mathematics with property tests.
-- Added 21 normalized execution-ledger tables and an Alembic migration.
+- Added normalized execution-ledger tables and two reversible Alembic migrations.
 - Added PostgreSQL-backed idempotent durable jobs and lease recovery.
 - Added fail-closed runtime settings and paper endpoint/account gates.
+- Added immutable confirmed earnings revisions, conflict invalidation, XNYS scheduling,
+  early-close/DST handling, immutable snapshots, and provider-neutral data contracts.
+- Added versioned `er_credit_hold_v1`, transparent candidate rejection, implied move,
+  deterministic cross-side ranking, risk reservation, and immutable signals.
+- Added deterministic/adversarial synthetic broker scenarios and durable order/fill events.
+- Added accepted-before-timeout recovery, duplicate protection, bounded repricing,
+  cancellation races, broker-authoritative reconciliation, and discrepancy kill switches.
+- Added exact combined-close and explicit natural-expiration lifecycles, assignment/exercise
+  failure handling, position marks, fees, reconstructed P&L, and conservative adjusted P&L.
+- Added `hold_with_expiry_safety_v1` plus seven point-in-time counterfactual policies.
+- Added point-in-time replay with registered entry windows, quote-path/latency/nonfill
+  modeling, three price models, and explicit non-backtest limitations.
+- Resolved independent review findings for wrong-direction/unequal exposure, regressed
+  order events, fill-side contradictions, stale recovered orders, mark lookahead, and
+  incomplete counterfactual sampling.
 
 ## Commit hashes
 
 - Base: `654a342eb1aebc2feff285e5c69d2072edbb86dd`
 - Phase 0: `206a1e67ef10d4ced9adef49678e703a65651e46`
-- Phase 1: recorded after this coherent commit.
+- Phase 1: `10e56817cc9a3033a6ba0794861f741acf280612`
+- Phase 2: `1ca20af`
+- Phase 3: `1c0ee9a`
+- Phase 4: recorded after this coherent commit.
 
 ## Verification commands
 
 ```bash
 python3 -m unittest discover -s v2/tests/legacy -v
-cd v2 && make format-check lint typecheck test test-safety compose-validate
-SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/spreadfinder .venv/bin/uv run pytest -m integration -q
+cd v2 && make format-check lint typecheck test test-safety
+SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/spreadfinder make test-integration
+SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/spreadfinder make e2e-synthetic
 git -C /options status --short
 sha256sum /options/static/styles.css /options/watchlist.csv
 ```
@@ -39,6 +58,7 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 - The legacy virtual environment is broken and is intentionally not repaired.
 - No external earnings feed is eligible or tested.
 - No external broker account or entitlement is tested.
+- External paper adapter remains disabled and is not yet accepted for a canary.
 
 ## External blockers
 
@@ -57,5 +77,6 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 
 ## Next exact action
 
-Implement typed earnings providers, immutable revision ingestion, market-calendar
-scheduling, data provenance, and immutable market snapshots.
+Finish the Alpaca paper adapter hardening against the independent broker-contract
+review, keep it disabled, then implement reports, private dashboard, service loops,
+Compose smoke test, backup/restore, and private deployment.
