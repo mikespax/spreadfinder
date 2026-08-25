@@ -87,6 +87,13 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
     latest_providers: dict[str, ProviderHealth] = {}
     for item in provider_rows:
         latest_providers.setdefault(item.provider, item)
+    broker_checks = [item for name, item in latest_providers.items() if name.startswith("broker:")]
+    market_data_checks = [
+        item for name, item in latest_providers.items() if name.startswith("market_data:")
+    ]
+    earnings_checks = [
+        item for name, item in latest_providers.items() if name.startswith("earnings:")
+    ]
     queue_counts = {
         state.value: _count(
             session,
@@ -142,26 +149,55 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
             }
             for item in latest_providers.values()
         ],
-        "broker_health": "unknown_no_recent_check"
-        if "alpaca" not in latest_providers and "synthetic" not in latest_providers
-        else "see_provider_health",
-        "market_data_health": "see_provider_health"
-        if latest_providers
-        else "unknown_no_recent_check",
-        "earnings_provider_health": "see_provider_health"
-        if latest_providers
-        else "unknown_no_recent_check",
+        "broker_health": (
+            "unknown_no_recent_check"
+            if not broker_checks
+            else (
+                "healthy"
+                if all(item.status in {"healthy", "ok"} for item in broker_checks)
+                else "degraded"
+            )
+        ),
+        "market_data_health": (
+            "unknown_no_recent_check"
+            if not market_data_checks
+            else (
+                "healthy"
+                if all(item.status in {"healthy", "ok"} for item in market_data_checks)
+                else "degraded"
+            )
+        ),
+        "earnings_provider_health": (
+            "unknown_no_recent_check"
+            if not earnings_checks
+            else (
+                "healthy"
+                if all(item.status in {"healthy", "ok"} for item in earnings_checks)
+                else "degraded"
+            )
+        ),
         "scheduler_lag_seconds": round(scheduler_lag, 3),
         "job_queue": queue_counts,
         "worker_last_attempt_at": None
         if latest_attempt is None
         else _iso(latest_attempt.started_at),
-        "worker_health": "unknown_no_heartbeat_ledger"
-        if latest_attempt is None
-        else "last_activity_only",
+        "worker_health": (
+            latest_providers["service:worker"].status
+            if "service:worker" in latest_providers
+            else ("unknown_no_heartbeat" if latest_attempt is None else "last_activity_only")
+        ),
         "last_reconciliation_at": _iso(last_reconciliation_at),
         "last_reconciliation_status": None if reconciliation is None else reconciliation.status,
-        "database_backup_status": "unknown_no_backup_ledger",
+        "database_backup_status": (
+            "unknown_no_backup_record"
+            if "backup" not in latest_providers
+            else (
+                "stale"
+                if (current - _utc(latest_providers["backup"].checked_at)).total_seconds()
+                > settings.backup_max_age_seconds
+                else latest_providers["backup"].status
+            )
+        ),
         "disk_used_percent": disk_used_percent,
         "disk_warning": disk_used_percent >= 85,
         "observed_at": current.isoformat(),

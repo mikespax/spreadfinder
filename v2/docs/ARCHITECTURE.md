@@ -26,3 +26,17 @@ event revision, quote, risk, and kill-switch state.
 
 The FastAPI interface is server-rendered and binds to localhost by default. The
 Compose database has no host port. Deployment does not alter legacy Nginx routes.
+
+## Runtime roles
+
+- `scheduler` computes XNYS-aware scan/revalidation times and inserts uniquely keyed jobs.
+- `worker` claims bounded batches with transactional leases. With no eligible market-data
+  adapter, a scan becomes an explicit terminal failure and can never create a signal.
+- `reconciler` records a degraded, no-request result while the broker is disabled. It does
+  not silently infer broker state.
+- `reporter` records process and disk health and generates immutable report runs.
+- `api` is a read-only private operations and experiment surface.
+
+The internal database network is isolated. Application processes also receive a distinct
+egress network so a future explicitly configured read-only provider can work without
+publishing PostgreSQL. The only published socket is the API on host loopback.

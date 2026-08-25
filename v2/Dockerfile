@@ -15,6 +15,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 COPY migrations ./migrations
+COPY strategies ./strategies
+COPY fixtures ./fixtures
 COPY alembic.ini ./
 RUN uv sync --frozen --no-dev \
     && chown -R spreadfinder:spreadfinder /app

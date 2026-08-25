@@ -19,13 +19,21 @@ x-app: &app
   depends_on:
     db:
       condition: service_healthy
-  networks: [spreadfinder-private]
+  networks: [spreadfinder-private, spreadfinder-egress]
   read_only: true
+  init: true
+  stop_grace_period: 20s
+  pids_limit: 256
   tmpfs:
     - /tmp:size=64m,mode=1777
   cap_drop: [ALL]
   security_opt:
     - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
 
 services:
   db:
@@ -45,12 +53,23 @@ services:
     networks: [spreadfinder-private]
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  migrate:
+    <<: *app
+    command: ["db-upgrade"]
+    restart: "no"
+    profiles: ["tools"]
 
   api:
     <<: *app
     command: ["service", "api"]
     ports:
-      - "127.0.0.1:8766:8766"
+      - "${SPREADFINDER_HOST_BIND:-127.0.0.1}:${SPREADFINDER_HOST_PORT:-8766}:8766"
     healthcheck:
       test: ["CMD", "/app/.venv/bin/spreadfinder", "healthcheck"]
       interval: 10s
@@ -76,7 +95,8 @@ services:
 networks:
   spreadfinder-private:
     internal: true
+  spreadfinder-egress: {}
 
 volumes:
   spreadfinder-db:
-    name: spreadfinder-paper-v2-db
+    name: ${SPREADFINDER_DB_VOLUME_NAME:-spreadfinder-paper-v2-db}

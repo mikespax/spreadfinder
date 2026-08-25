@@ -8,7 +8,8 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, delete
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session, sessionmaker
 
 from spreadfinder.calendar import EntryWindowConfig, USMarketCalendar
@@ -50,8 +51,16 @@ def sessions() -> sessionmaker[Session]:
     if not url:
         pytest.skip("SPREADFINDER_TEST_DATABASE_URL is not configured")
     engine = create_engine(url)
-    factory = sessionmaker(engine, expire_on_commit=False)
+    connection: Connection = engine.connect()
+    outer = connection.begin()
+    factory = sessionmaker(
+        connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
+    )
+    with factory.begin() as session:
+        session.execute(delete(RiskState))
     yield factory
+    outer.rollback()
+    connection.close()
     engine.dispose()
 
 

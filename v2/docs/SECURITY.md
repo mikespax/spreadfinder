@@ -37,6 +37,17 @@ immutable after use.
 Authorization headers, account identifiers in logs, and sensitive query values
 are redacted. Secret values must never be passed in URLs.
 
+The committed `.env.example` has placeholders only. `scripts/generate-deployment-env.sh`
+creates a mode-0600 file with independent random database and dashboard secrets and refuses
+to overwrite an existing file. Docker log rotation is bounded to five 10 MiB files per
+service. Application containers run as UID/GID 10001, read-only, with all capabilities
+dropped and `no-new-privileges`.
+
+Backups are PostgreSQL custom-format dumps stored under an explicit mode-0700 protected
+directory with mode-0600 files and SHA-256 sidecars. No backup is advertised as healthy
+until the dump is nonempty. `scripts/restore-test.sh` restores only into the fixed isolated
+database `spreadfinder_restore_test`; it never targets the source-of-truth database.
+
 ## Clearing safety state
 
 A reconciliation kill switch cannot be cleared merely through the dashboard. A

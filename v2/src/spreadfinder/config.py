@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     dashboard_token: SecretStr | None = None
     log_level: str = "INFO"
     reconciliation_max_age_seconds: int = Field(default=120, ge=1)
+    disk_warning_percent: int = Field(default=85, ge=1, le=99)
+    backup_max_age_seconds: int = Field(default=172_800, ge=60)
 
     @property
     def paper_account_allowlist(self) -> frozenset[str]:

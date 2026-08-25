@@ -264,10 +264,7 @@ def build_daily_report(
         "limitations": [
             "Fill count is leg-level; spread positions opened is the spread-level fill measure.",
             "A missed scan is observable only when its durable scan job reaches terminal_failed.",
-            (
-                "Backup status and service heartbeat history are not represented "
-                "in the database schema."
-            ),
+            "Backup and service health are append-only provider-health observations.",
         ],
     }
     return report

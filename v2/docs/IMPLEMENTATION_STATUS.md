@@ -2,7 +2,8 @@
 
 ## Current phase
 
-Phase 5 — disabled Alpaca paper adapter complete; private operations surface is next.
+Phase 6 — private runtime, dashboard, reports, and deployment assets complete;
+exact-commit localhost deployment and final verification are in progress.
 
 ## Completed
 
@@ -40,6 +41,20 @@ Phase 5 — disabled Alpaca paper adapter complete; private operations surface i
 - Resolved independent broker review findings for injected live origins, replayable or
   mutable permits, compact OCC symbols, missing client IDs, contract-level positions,
   rare states, account approval levels, fee activity, and risk-reducing cancellation.
+- Added broker-neutral scheduler, worker, reconciler, and reporter roles using durable
+  PostgreSQL jobs, structured JSON logs, service health, immutable report runs, and an
+  explicit fail-closed result when no eligible market-data or broker adapter is configured.
+- Added the authenticated read-only dashboard, health/readiness probes, private metrics,
+  event/candidate/order/position/kill-switch ledgers, daily operations reports, and weekly
+  experiment/counterfactual reports.
+- Added a production-code synthetic acceptance scenario covering an XNYS early close,
+  confirmed AMC event, both spread sides, rejected candidates, delayed fill, worker restart,
+  reconciliation, marks, expiry safety, costs/P&L, reports, and idempotent rerun.
+- Added Compose isolation, explicit migrations, nonroot/read-only application containers,
+  loopback publishing, bounded logs, disk health, protected backup, isolated restore test,
+  rollback documentation, and a self-cleaning smoke project.
+- Accepted ADR 0003: external broker selection remains open; Robinhood requires a later
+  official, read-only capability audit. No Robinhood implementation was started.
 
 ## Commit hashes
 
@@ -49,7 +64,9 @@ Phase 5 — disabled Alpaca paper adapter complete; private operations surface i
 - Phase 2: `1ca20af`
 - Phase 3: `1c0ee9a`
 - Phase 4: `b3735876d5cb0e70ff59ba981eef9f5982fa03c1`
-- Phase 5: recorded after this coherent commit.
+- Phase 5: `2c444ed19a3e14dd322ec509d0565029ecdb6d31`
+- Dashboard and reports: `2ee6bde`
+- Phase 6 runtime/deployment: recorded after this coherent commit.
 
 ## Verification commands
 
@@ -58,6 +75,8 @@ python3 -m unittest discover -s v2/tests/legacy -v
 cd v2 && make format-check lint typecheck test test-safety
 SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/spreadfinder make test-integration
 SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/spreadfinder make e2e-synthetic
+make compose-validate
+make smoke
 git -C /options status --short
 sha256sum /options/static/styles.css /options/watchlist.csv
 ```
@@ -70,12 +89,16 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 - The Alpaca adapter is fixture-tested and disabled by default; read-only diagnostics,
   market-data entitlement, polling behavior, and paper fills remain externally unverified.
 - Alpaca broker streaming is not implemented; the initial adapter uses bounded polling.
+- The ordinary suite has one non-failing upstream Starlette/httpx TestClient deprecation warning.
+- Confidence intervals and market-regime labels require a larger frozen paper dataset.
+- Host root usage reached 79% after the Compose build; monitoring warns at 85%.
 
 ## External blockers
 
 - Confirmed automated earnings provider subscription/credentials.
 - Owner-created Alpaca paper account, options approval, account allowlist, and keys.
 - Explicit external paper-canary authorization. External paper transmission remains disabled.
+- Official Robinhood capability evidence; unofficial or reverse-engineered APIs are prohibited.
 
 ## Decisions that must not be silently revisited
 
@@ -85,9 +108,11 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 - Estimated, conflicting, unknown, stale, superseded, and during-market events are ineligible.
 - LLMs and opaque legacy scores cannot control trading decisions.
 - Strategy/risk/management versions are immutable after use.
+- External broker choice remains open; adapter-specific concepts must not enter core ledgers,
+  risk, reconciliation, P&L, durable jobs, or reporting.
 
 ## Next exact action
 
-Implement reports, private dashboard, durable service loops, Compose smoke test,
-backup/restore, and private localhost deployment. Keep all external broker mutation
-disabled and stop before the owner-controlled canary.
+Commit the verified Phase 6 runtime/deployment slice, generate a protected untracked
+deployment environment, deploy that exact commit on `127.0.0.1:8766`, verify health,
+auth, services, backups, disk, legacy hashes, and secret scan, then stop before Phase 7.

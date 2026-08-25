@@ -2,12 +2,17 @@
 
 import json
 
+import httpx
 import typer
 from alembic import command
 from alembic.config import Config as AlembicConfig
 
 from spreadfinder.brokers.alpaca import AlpacaPaperAdapter
 from spreadfinder.config import BrokerOperationalLevel, get_settings
+from spreadfinder.db.session import build_session_factory
+from spreadfinder.observability import configure_logging
+from spreadfinder.runtime import ServiceRole, run_service
+from spreadfinder.synthetic_acceptance import run_synthetic_acceptance
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -68,3 +73,35 @@ def alpaca_diagnostic() -> None:
             }
         )
     typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command("service")
+def service(role: ServiceRole, once: bool = typer.Option(False, "--once")) -> None:
+    """Run one container process role."""
+
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    run_service(role, settings, once=once)
+
+
+@app.command("healthcheck")
+def healthcheck() -> None:
+    """Container-local liveness probe with no secret-bearing output."""
+
+    settings = get_settings()
+    url = f"http://127.0.0.1:{settings.port}/healthz"
+    try:
+        response = httpx.get(url, timeout=2.0)
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise typer.Exit(1) from exc
+    typer.echo("healthy")
+
+
+@app.command("synthetic-acceptance")
+def synthetic_acceptance(code_commit: str = typer.Option("unknown", "--code-commit")) -> None:
+    """Run the complete deterministic offline paper lifecycle and verify rerun safety."""
+
+    settings = get_settings()
+    result = run_synthetic_acceptance(build_session_factory(settings), code_commit=code_commit)
+    typer.echo(json.dumps(result.as_dict(), sort_keys=True))
