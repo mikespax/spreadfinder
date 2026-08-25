@@ -1,0 +1,13 @@
+{
+  "policy_identifier": "paper_risk_v1",
+  "semantic_version": "1.0.0",
+  "maximum_loss_per_trade_dollars": "250.00",
+  "maximum_new_risk_per_day_dollars": "1000.00",
+  "maximum_open_positions": 4,
+  "maximum_positions_per_symbol": 1,
+  "maximum_positions_per_earnings_event": 1,
+  "maximum_quantity_per_order": 1,
+  "no_pyramiding": true,
+  "no_averaging_down": true,
+  "uncovered_options_prohibited": true
+}

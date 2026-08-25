@@ -1,0 +1,17 @@
+{
+  "management_policy_identifier": "hold_with_expiry_safety_v1",
+  "semantic_version": "1.0.0",
+  "expiry_safety_evaluation_minutes_before_close": 30,
+  "maximum_short_delta_for_natural_expiry": "0.02",
+  "maximum_short_ask_for_natural_expiry_dollars": "0.05",
+  "minimum_underlying_distance_percent_for_natural_expiry": "1.0",
+  "counterfactual_policies": [
+    "first_liquid_session_after_earnings",
+    "profit_25_percent",
+    "profit_50_percent",
+    "profit_75_percent",
+    "close_debit_2x_entry_credit",
+    "hold_to_expiration",
+    "hold_with_expiry_safety_v1"
+  ]
+}
