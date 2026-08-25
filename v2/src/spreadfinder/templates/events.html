@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Earnings events{% endblock %}
+{% block content %}
+  <h2>Earnings-event revisions</h2>
+  <p>Every provider change is retained. Superseded and ineligible observations remain visible.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Symbol</th><th>Date / exact UTC</th><th>Session</th><th>Confirmation</th><th>Source</th><th>Revision</th><th>Current</th><th>Eligibility</th><th>Reasons</th><th>Evidence</th></tr></thead>
+      <tbody>
+      {% for event in events %}
+        <tr>
+          <td>{{ event.symbol }}</td><td>{{ event.scheduled_date }} / {{ event.scheduled_release_at or "unknown" }}</td>
+          <td>{{ event.session.value }}</td><td>{{ event.confirmation.value }}</td><td>{{ event.provider }}</td>
+          <td>{{ event.revision_number }}</td><td>{{ event.superseded_at is none }}</td><td>{{ event.eligibility_state.value }}</td>
+          <td>{{ event.ineligibility_reasons }}</td><td><pre>{{ event.evidence_metadata | tojson(indent=2) }}</pre></td>
+        </tr>
+      {% else %}<tr><td colspan="10">No earnings-event revisions recorded.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

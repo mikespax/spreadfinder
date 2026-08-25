@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>{% block title %}Spreadfinder{% endblock %} · Paper Research</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/dashboard.css') }}">
+  </head>
+  <body>
+    <header>
+      <div class="paper-banner" role="alert">{{ banner }}</div>
+      <div class="header-row">
+        <h1>Spreadfinder v2</h1>
+        <span>Mode: {{ execution_mode }}</span>
+      </div>
+      <nav aria-label="Dashboard sections">
+        <a href="/">System health</a>
+        <a href="/events">Earnings events</a>
+        <a href="/candidates">Candidates</a>
+        <a href="/orders">Orders</a>
+        <a href="/positions">Positions</a>
+        <a href="/reports">Reports</a>
+        <a href="/kill-switches">Kill switches</a>
+      </nav>
+    </header>
+    <main>{% block content %}{% endblock %}</main>
+    <footer>Read-only research ledger. No trade controls are available.</footer>
+  </body>
+</html>

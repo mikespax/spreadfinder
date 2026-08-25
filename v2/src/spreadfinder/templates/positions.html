@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Positions{% endblock %}
+{% block content %}
+  <h2>Positions</h2>
+  {% for position in positions %}
+    <section class="ledger-card">
+      <h3>{{ position.state.value }} · opened {{ position.opened_at }}</h3>
+      <dl>
+        <dt>Position ID</dt><dd>{{ position.id }}</dd><dt>Open quantity</dt><dd>{{ position.open_quantity }}</dd>
+        <dt>Leg quantities</dt><dd>{{ position.leg_quantities }}</dd><dt>Entry cash flow</dt><dd>{{ position.entry_cash_flow }}</dd>
+        <dt>Reconciliation</dt><dd>{{ position.reconciliation_state }}</dd><dt>Expiry state</dt><dd>{{ position.expiration_state or "pending" }}</dd>
+        <dt>Assignment state</dt><dd>{{ position.assignment_state or "none recorded" }}</dd><dt>Exit reason</dt><dd>{{ position.exit_reason or "open" }}</dd>
+        <dt>Realized P&amp;L</dt><dd>{{ position.realized_pnl }}</dd><dt>Conservative adjusted P&amp;L</dt><dd>{{ position.conservative_adjusted_pnl }}</dd>
+      </dl>
+      {% set mark = marks.get(position.id|string) %}
+      <h4>Latest mark</h4>
+      {% if mark %}<p>{{ mark.marked_at }} · close debit {{ mark.conservative_close_debit }} · unrealized {{ mark.unrealized_pnl }} · short delta {{ mark.short_delta }} · strike distance {{ mark.distance_to_short_strike }} · data {{ mark.data_quality_status }}</p>{% else %}<p>No position mark recorded.</p>{% endif %}
+      <h4>Counterfactual outcomes</h4>
+      <p>These are modeled quote outcomes, never actual fills.</p>
+      <pre>{{ counterfactuals.get(position.id|string, []) | tojson(indent=2) }}</pre>
+    </section>
+  {% else %}<p>No positions recorded.</p>{% endfor %}
+{% endblock %}

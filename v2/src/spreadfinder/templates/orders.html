@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+  <h2>Order-intent ledger</h2>
+  <p>Read-only intent and broker history. There is no order-submission control in this dashboard.</p>
+  {% for order in orders %}
+    <section class="ledger-card">
+      <h3>{{ order.action }} · {{ order.desired_state.value }}</h3>
+      <dl>
+        <dt>Intent ID</dt><dd>{{ order.id }}</dd><dt>Adapter</dt><dd>{{ order.broker_adapter }}</dd>
+        <dt>Quantity</dt><dd>{{ order.quantity }}</dd><dt>Limit</dt><dd>{{ order.limit_price }}</dd>
+        <dt>Submission window</dt><dd>{{ order.allowed_submission_start }} — {{ order.allowed_submission_end }}</dd>
+        <dt>Client order ID</dt><dd>{{ order.client_order_id }}</dd><dt>Idempotency key</dt><dd>{{ order.idempotency_key }}</dd>
+      </dl>
+      <h4>Legs</h4><pre>{{ order.legs | tojson(indent=2) }}</pre>
+      <h4>State history</h4>
+      <ol>{% for event in history.get(order.id|string, []) %}<li>{{ event.occurred_at }} · {{ event.event_type }} · broker {{ event.broker_order_id or "not assigned" }}</li>{% else %}<li>No broker events recorded.</li>{% endfor %}</ol>
+    </section>
+  {% else %}<p>No order intents recorded.</p>{% endfor %}
+{% endblock %}

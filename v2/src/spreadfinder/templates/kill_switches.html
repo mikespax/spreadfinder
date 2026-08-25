@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Kill switches{% endblock %}
+{% block content %}
+  <h2>Kill-switch state and audit history</h2>
+  <p>This view is read-only. Reconciliation-related switches cannot be cleared here.</p>
+  <table><thead><tr><th>Scope</th><th>Active</th><th>Reason</th><th>Changed by</th><th>Open risk</th></tr></thead>
+    <tbody>{% for state in states %}<tr><td>{{ state.scope }}</td><td>{{ state.active_kill_switch }}</td><td>{{ state.reason }}</td><td>{{ state.changed_by }}</td><td>{{ state.open_risk }}</td></tr>{% else %}<tr><td colspan="5">No risk state recorded; execution fails closed.</td></tr>{% endfor %}</tbody>
+  </table>
+  <table><thead><tr><th>Time</th><th>Scope</th><th>Action</th><th>Reason</th><th>Actor</th><th>Reconciliation</th></tr></thead>
+    <tbody>{% for event in kill_events %}<tr><td>{{ event.created_at }}</td><td>{{ event.scope }}</td><td>{{ event.action }}</td><td>{{ event.reason }}</td><td>{{ event.actor }}</td><td>{{ event.reconciliation_run_id or "none" }}</td></tr>{% else %}<tr><td colspan="6">No kill-switch events recorded.</td></tr>{% endfor %}</tbody>
+  </table>
+{% endblock %}

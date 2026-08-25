@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}System health{% endblock %}
+{% block content %}
+  <h2>System health</h2>
+  <div class="summary-grid">
+    <section><h3>Current events</h3><p>{{ counts.current_events }}</p></section>
+    <section><h3>Candidates</h3><p>{{ counts.candidates }}</p></section>
+    <section><h3>Order intents</h3><p>{{ counts.order_intents }}</p></section>
+    <section><h3>Open positions</h3><p>{{ counts.open_positions }}</p></section>
+  </div>
+  <table>
+    <caption>Paper execution safety</caption>
+    <tbody>
+      <tr><th>Execution mode</th><td>{{ health.execution_mode }}</td></tr>
+      <tr><th>Broker level</th><td>{{ health.broker_level }}</td></tr>
+      <tr><th>External paper-order gate</th><td>{{ health.external_paper_order_gate }}</td></tr>
+      <tr><th>Paper account allowlist configured</th><td>{{ health.paper_account_allowlist_configured }}</td></tr>
+      <tr><th>Deployment kill switch</th><td>{{ health.deployment_kill_switch }}</td></tr>
+      <tr><th>Database kill switches</th><td>{{ health.database_kill_switches }}</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Operations</caption>
+    <tbody>
+      <tr><th>Broker health</th><td>{{ health.broker_health }}</td></tr>
+      <tr><th>Market-data health</th><td>{{ health.market_data_health }}</td></tr>
+      <tr><th>Earnings-provider health</th><td>{{ health.earnings_provider_health }}</td></tr>
+      <tr><th>Scheduler lag seconds</th><td>{{ health.scheduler_lag_seconds }}</td></tr>
+      <tr><th>Job queue</th><td>{{ health.job_queue }}</td></tr>
+      <tr><th>Worker health</th><td>{{ health.worker_health }}</td></tr>
+      <tr><th>Last reconciliation</th><td>{{ health.last_reconciliation_at }} / {{ health.last_reconciliation_status }}</td></tr>
+      <tr><th>Database backup status</th><td>{{ health.database_backup_status }}</td></tr>
+      <tr><th>Disk used</th><td>{{ health.disk_used_percent }}% {% if health.disk_warning %}(warning){% endif %}</td></tr>
+    </tbody>
+  </table>
+  <h3>Latest provider checks</h3>
+  <pre>{{ health.providers | tojson(indent=2) }}</pre>
+{% endblock %}

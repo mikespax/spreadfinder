@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Candidate ledger{% endblock %}
+{% block content %}
+  <h2>Candidate ledger</h2>
+  <p>Eligibility precedes ranking. Rejected candidates and every machine-readable reason are retained.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Event</th><th>Side</th><th>Short leg</th><th>Long leg</th><th>Quotes</th><th>Delta / implied move</th><th>Risk</th><th>Liquidity</th><th>Eligibility</th><th>Rank</th><th>Signal</th></tr></thead>
+      <tbody>
+      {% for candidate, short, long, event, signal in candidates %}
+        <tr>
+          <td>{{ event.symbol }} {{ event.scheduled_date }} r{{ event.revision_number }}</td>
+          <td>{{ candidate.side.value }}</td>
+          <td>{{ short.occ_symbol }}<br>{{ short.bid }} × {{ short.ask }}<br>OI {{ short.open_interest }}</td>
+          <td>{{ long.occ_symbol }}<br>{{ long.bid }} × {{ long.ask }}<br>OI {{ long.open_interest }}</td>
+          <td>conservative {{ candidate.conservative_displayed_credit }}<br>mid {{ candidate.mid_credit }}<br>best {{ candidate.best_displayed_credit }}</td>
+          <td>short {{ candidate.short_delta }} ({{ candidate.delta_provenance }})<br>move {{ candidate.expected_move }}<br>buffer {{ candidate.distance_beyond_expected_move }}</td>
+          <td>width {{ candidate.spread_width }}<br>max profit {{ candidate.maximum_profit }}<br>max loss {{ candidate.maximum_loss }}<br>RoR {{ candidate.return_on_risk }}</td>
+          <td><pre>{{ candidate.liquidity_metrics | tojson(indent=2) }}</pre><pre>{{ candidate.quote_width_metrics | tojson(indent=2) }}</pre></td>
+          <td>{{ candidate.eligible }}<br>{{ candidate.rejection_reasons }}</td>
+          <td>{{ candidate.selection_rank }}<pre>{{ candidate.rank_components | tojson(indent=2) }}</pre></td>
+          <td>{% if signal %}{{ signal.status.value }}<br>{{ signal.id }}{% else %}not selected{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="11">No candidates recorded.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
