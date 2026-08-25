@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from spreadfinder.config import Settings
 from spreadfinder.db.base import Base
-from spreadfinder.db.models import ProviderHealth
+from spreadfinder.db.models import ProviderHealth, ReconciliationRun
 from spreadfinder.web import PAPER_BANNER, create_app, system_health_snapshot
 from tests.test_reports import _seed_completed_position
 
@@ -136,6 +136,14 @@ def test_health_snapshot_preserves_all_provider_names_and_detects_staleness(
                     failure_count=0,
                     details={},
                 ),
+                ReconciliationRun(
+                    broker_adapter="synthetic",
+                    paper_account="SYNTHETIC-PAPER",
+                    started_at=now - timedelta(seconds=121),
+                    completed_at=now - timedelta(seconds=121),
+                    status="success",
+                    discrepancies=[],
+                ),
                 ProviderHealth(
                     provider="market_data:fixture",
                     checked_at=now - timedelta(seconds=121),
@@ -178,3 +186,6 @@ def test_health_snapshot_preserves_all_provider_names_and_detects_staleness(
         assert health["scheduler_health"] == "dead"
         assert health["scheduler_lag_seconds"] == 61.0
         assert health["worker_health"] == "healthy"
+        assert health["last_reconciliation_status"] == "stale"
+        assert health["last_reconciliation_observed_status"] == "success"
+        assert health["last_reconciliation_age_seconds"] == 121.0

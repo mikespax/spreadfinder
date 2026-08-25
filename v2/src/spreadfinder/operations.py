@@ -260,7 +260,7 @@ def record_service_health(
         checked_at=now,
         status=status,
         latency_ms=None,
-        failure_count=0 if status == "healthy" else 1,
+        failure_count=0 if status in {"healthy", "disabled"} else 1,
         details=normalized_details,
     )
     session.add(row)

@@ -448,6 +448,9 @@ def test_weekly_entry_pairing_joins_by_signal_and_excludes_duplicates(
         assert report["execution"]["paired_entry_observations"] == 1
         assert report["execution"]["duplicate_opening_intents_excluded_from_pairing"] == 1
         assert report["execution"]["average_requested_to_recorded_shortfall"] == "0.020000"
+        assert report["execution"]["average_requested_credit"] == "0.220000"
+        assert report["execution"]["average_requested_credit_all_opening_intents"] == "0.605000"
+        assert report["execution"]["unpaired_opening_signals"] == 0
 
 
 def test_reports_require_ordered_timezone_aware_period(sessions: sessionmaker[Session]) -> None:

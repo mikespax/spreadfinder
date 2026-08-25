@@ -188,6 +188,21 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
         if reconciliation is None
         else (reconciliation.completed_at or reconciliation.started_at)
     )
+    reconciliation_age = (
+        None
+        if last_reconciliation_at is None
+        else max(0.0, (current - _utc(last_reconciliation_at)).total_seconds())
+    )
+    reconciliation_status = (
+        None
+        if reconciliation is None
+        else (
+            "stale"
+            if reconciliation_age is not None
+            and reconciliation_age > settings.reconciliation_max_age_seconds
+            else reconciliation.status
+        )
+    )
     return {
         "execution_mode": settings.execution_mode.value,
         "broker_level": settings.broker_level.value,
@@ -257,7 +272,13 @@ def system_health_snapshot(session: Session, settings: Settings, now: datetime) 
             else ("unknown_no_heartbeat" if latest_attempt is None else "last_activity_only")
         ),
         "last_reconciliation_at": _iso(last_reconciliation_at),
-        "last_reconciliation_status": None if reconciliation is None else reconciliation.status,
+        "last_reconciliation_age_seconds": (
+            None if reconciliation_age is None else round(reconciliation_age, 3)
+        ),
+        "last_reconciliation_status": reconciliation_status,
+        "last_reconciliation_observed_status": (
+            None if reconciliation is None else reconciliation.status
+        ),
         "database_backup_status": (
             "unknown_no_backup_record"
             if "backup" not in latest_providers

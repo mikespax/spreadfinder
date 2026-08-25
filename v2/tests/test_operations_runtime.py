@@ -185,6 +185,7 @@ def test_disabled_reconciliation_is_coalesced(sessions: sessionmaker[Session]) -
             select(ProviderHealth).where(ProviderHealth.provider == "service:reconciler")
         )
         assert health is not None and health.status == "disabled"
+        assert health.failure_count == 0
 
 
 def test_loop_failure_health_is_sanitized_and_durable(

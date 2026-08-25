@@ -573,7 +573,12 @@ def build_weekly_report(
             "missing_realized_pnl": missing_realized,
         },
         "execution": {
-            "average_requested_credit": _optional_decimal_string(_average(requested_credits)),
+            "average_requested_credit": _optional_decimal_string(
+                _average(paired_requested_credits)
+            ),
+            "average_requested_credit_all_opening_intents": _optional_decimal_string(
+                _average(requested_credits)
+            ),
             "average_recorded_entry_credit": _optional_decimal_string(
                 _average(recorded_entry_credits)
             ),
@@ -582,6 +587,7 @@ def build_weekly_report(
             ),
             "fees_recorded_on_leg_fills": _decimal_string(fees),
             "paired_entry_observations": paired_count,
+            "unpaired_opening_signals": len(opening_signal_ids - paired_signal_ids),
             "duplicate_opening_intents_excluded_from_pairing": duplicate_opening_intents,
         },
         "performance": {

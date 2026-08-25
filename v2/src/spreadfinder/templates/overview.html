@@ -30,7 +30,7 @@
       <tr><th>Oldest due-job lag seconds</th><td>{{ health.oldest_due_job_lag_seconds }}</td></tr>
       <tr><th>Job queue</th><td>{{ health.job_queue }}</td></tr>
       <tr><th>Worker health</th><td>{{ health.worker_health }}</td></tr>
-      <tr><th>Last reconciliation</th><td>{{ health.last_reconciliation_at }} / {{ health.last_reconciliation_status }}</td></tr>
+      <tr><th>Last reconciliation</th><td>{{ health.last_reconciliation_at }} / {{ health.last_reconciliation_status }} / age {{ health.last_reconciliation_age_seconds }}s</td></tr>
       <tr><th>Database backup status</th><td>{{ health.database_backup_status }}</td></tr>
       <tr><th>Disk used</th><td>{{ health.disk_used_percent }}% {% if health.disk_warning %}(warning){% endif %}</td></tr>
     </tbody>
