@@ -71,17 +71,15 @@ if [[ "$restored_revision" != "$expected_revision" ]]; then
   exit 10
 fi
 
-required_tables=(
-  earnings_event_revision strategy_version market_snapshot candidate signal order_intent
-  broker_event fill position position_mark durable_job risk_state reconciliation_run report_run
-)
-required_table_csv="$(IFS=,; echo "${required_tables[*]}")"
 missing_tables="$(
   compose_db_admin psql --dbname="$restore_database" \
     --tuples-only --no-align --set=ON_ERROR_STOP=1 \
-    --set=required_tables="$required_table_csv" \
     --command="SELECT string_agg(name, ',' ORDER BY name)
-      FROM unnest(string_to_array(:'required_tables', ',')) AS required(name)
+      FROM unnest(ARRAY[
+        'earnings_event_revision', 'strategy_version', 'market_snapshot', 'candidate',
+        'signal', 'order_intent', 'broker_event', 'fill', 'position', 'position_mark',
+        'durable_job', 'risk_state', 'reconciliation_run', 'report_run'
+      ]) AS required(name)
       WHERE to_regclass('public.' || name) IS NULL;"
 )"
 if [[ -n "$missing_tables" ]]; then
@@ -104,8 +102,7 @@ restore_exists=false
 database_still_exists="$(
   compose_db_admin psql --dbname=spreadfinder \
     --tuples-only --no-align --set=ON_ERROR_STOP=1 \
-    --set=restore_database="$restore_database" \
-    --command="SELECT count(*) FROM pg_database WHERE datname = :'restore_database';"
+    --command="SELECT count(*) FROM pg_database WHERE datname = '$restore_database';"
 )"
 if [[ "$database_still_exists" != "0" ]]; then
   echo "restore-test database cleanup could not be verified" >&2

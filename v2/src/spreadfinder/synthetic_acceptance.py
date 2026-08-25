@@ -352,18 +352,12 @@ def run_synthetic_acceptance(
             select(RiskState).where(RiskState.scope == "global").with_for_update()
         )
         if risk is None:
-            risk = RiskState(
-                scope="global",
-                open_risk=Decimal("0"),
-                new_risk_today=Decimal("0"),
-                active_kill_switch=False,
-                reason="synthetic acceptance fixture",
-                changed_by="synthetic_acceptance",
-            )
-            session.add(risk)
-        else:
             raise AssertionError(
-                "synthetic acceptance requires a clean database risk state and never clears it"
+                "synthetic acceptance requires an explicitly prepared isolated harness risk state"
+            )
+        if risk.active_kill_switch or risk.changed_by != "synthetic_acceptance_harness":
+            raise AssertionError(
+                "synthetic acceptance refuses to clear or bypass the database kill switch"
             )
         session.flush()
         signal, gate = create_signal_if_current(

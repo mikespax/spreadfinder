@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import create_engine, delete, func, select
@@ -35,6 +36,16 @@ def test_complete_synthetic_acceptance_and_idempotent_rerun(
 ) -> None:
     with sessions.begin() as session:
         session.execute(delete(RiskState))
+        session.add(
+            RiskState(
+                scope="global",
+                open_risk=Decimal("0"),
+                new_risk_today=Decimal("0"),
+                active_kill_switch=False,
+                reason="isolated synthetic acceptance database",
+                changed_by="synthetic_acceptance_harness",
+            )
+        )
     first = run_synthetic_acceptance(sessions, code_commit="synthetic-acceptance-test")
     assert not first.rerun
     assert first.early_close_verified
@@ -58,3 +69,51 @@ def test_complete_synthetic_acceptance_and_idempotent_rerun(
         )
         report_types = set(session.scalars(select(ReportRun.report_type)))
         assert {"counterfactual", "daily_operations", "weekly_experiment"} <= report_types
+        risk = session.scalar(select(RiskState).where(RiskState.scope == "global"))
+        assert risk is not None
+        assert not risk.active_kill_switch
+        assert risk.changed_by == "synthetic_acceptance_harness"
+
+
+def test_synthetic_acceptance_refuses_an_unprepared_database(
+    sessions: sessionmaker[Session],
+) -> None:
+    with sessions.begin() as session:
+        session.execute(delete(RiskState))
+
+    with pytest.raises(
+        AssertionError,
+        match="requires an explicitly prepared isolated harness risk state",
+    ):
+        run_synthetic_acceptance(sessions, code_commit="synthetic-acceptance-test")
+
+    with sessions.begin() as session:
+        assert session.scalar(select(func.count()).select_from(RiskState)) == 0
+
+
+@pytest.mark.parametrize("active_kill_switch", [False, True])
+def test_synthetic_acceptance_refuses_a_non_harness_risk_state(
+    sessions: sessionmaker[Session], active_kill_switch: bool
+) -> None:
+    with sessions.begin() as session:
+        session.execute(delete(RiskState))
+        session.add(
+            RiskState(
+                scope="global",
+                active_kill_switch=active_kill_switch,
+                reason="production safety state",
+                changed_by="deployment_initializer",
+            )
+        )
+
+    with pytest.raises(
+        AssertionError,
+        match="refuses to clear or bypass the database kill switch",
+    ):
+        run_synthetic_acceptance(sessions, code_commit="synthetic-acceptance-test")
+
+    with sessions.begin() as session:
+        risk = session.scalar(select(RiskState).where(RiskState.scope == "global"))
+        assert risk is not None
+        assert risk.active_kill_switch is active_kill_switch
+        assert risk.changed_by == "deployment_initializer"
