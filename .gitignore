@@ -34,8 +34,11 @@ watchlist_cache.json
 # Instance folder
 instance/
 
-# Migrations (if you want to exclude)
+# Legacy migrations were historically ignored. Spreadfinder v2 migrations are
+# source-controlled and must remain reproducible.
 migrations/
+!v2/migrations/
+!v2/migrations/**
 
 # Results
 results/
@@ -65,6 +68,17 @@ incomplete_data_log.csv
 final_analysis.txt
 google.json
 imgur_album_info.json
+
+# Spreadfinder v2 local/runtime artifacts
+v2/.venv/
+v2/.pytest_cache/
+v2/.mypy_cache/
+v2/.ruff_cache/
+v2/.coverage
+v2/htmlcov/
+v2/.runtime/
+v2/backups/
+v2/*.env
 
 # Celery
 celerybeat-schedule
