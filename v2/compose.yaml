@@ -71,7 +71,13 @@ services:
     ports:
       - "${SPREADFINDER_HOST_BIND:-127.0.0.1}:${SPREADFINDER_HOST_PORT:-8766}:8766"
     healthcheck:
-      test: ["CMD", "/app/.venv/bin/spreadfinder", "healthcheck"]
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8766/healthz', timeout=2).read()
       interval: 10s
       timeout: 3s
       retries: 12
