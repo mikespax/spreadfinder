@@ -55,6 +55,7 @@ until the dump is nonempty. `scripts/restore-test.sh` verifies the sidecar befor
 access, requires an exact destructive-action confirmation, restricts the target name to
 the `spreadfinder_restore_test` namespace, validates the migration and critical schema,
 and removes the restore database. It never targets the source-of-truth database.
+The explicit request and successful cleanup are recorded in the append-only source audit log.
 
 ## Clearing safety state
 

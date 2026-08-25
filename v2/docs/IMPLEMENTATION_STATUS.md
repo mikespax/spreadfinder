@@ -58,8 +58,14 @@ owner-gated and unexecuted.
 - Deployed the dedicated Compose project on the VPS with API at `127.0.0.1:8766`,
   unpublished PostgreSQL, an active deployment kill switch, an active global database
   kill switch, disabled external broker, empty paper-account allowlist, and no credentials.
+- Resolved the independent Phase 6 review: bounded reconstructable telemetry, freshness/dead
+  service detection, exact report cohorts, optional broker configuration passthrough, separate
+  database roles, fail-closed synthetic acceptance, and auditable restore cleanup.
+- Split the deployed database runtime to `spreadfinder_app`, verified it is not a superuser and
+  cannot create databases or roles, and retained the bootstrap role only for explicit tools.
 - Verified the production backup checksum and restored 25 tables into the isolated
-  `spreadfinder_restore_test` database. The protected backup files are mode 0600.
+  `spreadfinder_restore_test` database. The test database was removed after verification,
+  requested/completed actions were audited, and protected backup files remain mode 0600.
 
 ## Commit hashes
 
@@ -74,14 +80,20 @@ owner-gated and unexecuted.
 - Phase 6 runtime/deployment: `cee5c22d43277726860358e8ed037ecadcb0e4c9`
 - Fail-closed deployment initialization: `bbb0d9a4954e8a77c54ff3e99e2dc4815ab66d8b`
 - Healthy private deployment configuration: `29eeb9a6276de9a11e558ad0fdf1f91e79bac2d5`
+- Deployment and broker-selection handoff: `2cb2dfccfbdfce69c31803d50ec853840c7dad4c`
+- Operational health/report hardening: `b70eab6c6f86221ce60a7c867420c3cfeccb783c`,
+  `b33550f302581ed9c995dce4f13354d7d78b1783`
+- Database-role and restore hardening: `40bd714abddcf828dc4a3b1fe63e477048fbe4b4`
+- Fail-closed synthetic acceptance and restore portability:
+  `e7599b068507427e9a255acf35a1b2c1d53d0674`
 
 ## Verification commands
 
 ```bash
 python3 -m unittest discover -s v2/tests/legacy -v
 cd v2 && make format-check lint typecheck test test-safety
-SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/spreadfinder make test-integration
-SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/spreadfinder make e2e-synthetic
+SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55433/spreadfinder_test make test-integration
+SPREADFINDER_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55433/spreadfinder_test make e2e-synthetic
 make compose-validate
 make smoke
 git -C /options status --short
@@ -98,7 +110,7 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 - Alpaca broker streaming is not implemented; the initial adapter uses bounded polling.
 - The ordinary suite has one non-failing upstream Starlette/httpx TestClient deprecation warning.
 - Confidence intervals and market-regime labels require a larger frozen paper dataset.
-- Host root usage reached 79% after the Compose build; monitoring warns at 85%.
+- Host root usage is 79% after the hardened Compose build; monitoring warns at 85%.
 - The deployed experiment contains no real events, signals, orders, fills, or positions;
   it cannot run the paper experiment until eligible external event and market data exist.
 

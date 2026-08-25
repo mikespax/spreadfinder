@@ -95,7 +95,8 @@ restore test requires an exact explicit confirmation and verifies the single-fil
 sidecar identifies the requested dump. It then recreates only the reserved
 `spreadfinder_restore_test` database, verifies Alembic revision `20260825_0002`, checks the
 critical ledger tables and a plausible table count, and removes the test database after
-success. Its exit trap makes a best-effort cleanup after failure. A successful backup
+success. Requested and completed destructive actions are appended to the source database
+audit log. Its exit trap makes a best-effort cleanup after failure. A successful backup
 writes a database health record used for backup-age reporting.
 
 ## Monitoring and recovery

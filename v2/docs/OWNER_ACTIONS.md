@@ -1,17 +1,9 @@
 # Owner actions
 
 No broker or data-provider owner action is needed to run the offline synthetic system or
-private dashboard. Do not perform those external actions merely because the software
-passes its tests. The already-created private database volume does require the one-time
-local role split below before its next deployment.
-
-## One-time action for the already-created private database volume
-
-Before the next deployment, follow **Existing-volume role split** in
-`docs/OPERATIONS_RUNBOOK.md`. This is required because the existing volume's bootstrap
-role is named `spreadfinder`, while clean deployments now use `spreadfinder_admin` and a
-separate runtime `spreadfinder_app` role. The procedure preserves the current database and
-does not clear either kill switch. Do not hand-edit, print, or send the generated secrets.
+private dashboard. Do not perform external actions merely because the software passes its
+tests. The existing private database volume's one-time role split was completed on
+2026-08-25: long-running services use `spreadfinder_app`, and both kill switches remain set.
 
 ## To enable read-only Alpaca diagnostics
 

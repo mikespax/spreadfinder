@@ -25,6 +25,17 @@ compose_db_admin() {
   docker compose --env-file "$env_file" -p "$project_name" exec -T db \
     sh -ceu 'export PGUSER="$POSTGRES_USER"; exec "$@"' sh "$@"
 }
+audit_restore_action() {
+  local action="$1"
+  local details="$2"
+  compose_db_admin psql --dbname=spreadfinder --no-psqlrc --set=ON_ERROR_STOP=1 \
+    --command="INSERT INTO audit_log (
+      actor, action, object_type, object_id, correlation_id, details, id, created_at
+    ) VALUES (
+      'restore_test_script', '$action', 'database_restore_test', '$restore_database',
+      NULL, '$details'::json, gen_random_uuid(), now()
+    );" >/dev/null
+}
 if [[ ! "$restore_database" =~ ^spreadfinder_restore_test(_[a-z0-9_]+)?$ ]]; then
   echo "restore-test database must use the isolated spreadfinder_restore_test namespace" >&2
   exit 5
@@ -56,6 +67,7 @@ cleanup_restore_database() {
 }
 trap cleanup_restore_database EXIT
 
+audit_restore_action "restore_test.requested" '{"explicit_confirmation":true}'
 compose_db_admin dropdb --if-exists --force "$restore_database"
 compose_db_admin createdb "$restore_database"
 restore_exists=true
@@ -108,5 +120,6 @@ if [[ "$database_still_exists" != "0" ]]; then
   echo "restore-test database cleanup could not be verified" >&2
   exit 13
 fi
+audit_restore_action "restore_test.completed" '{"cleanup_verified":true}'
 trap - EXIT
 echo "restore verified at migration $restored_revision with $table_count public tables; isolated database removed"

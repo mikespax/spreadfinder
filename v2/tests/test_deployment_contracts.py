@@ -136,3 +136,6 @@ def test_deployment_contract_keeps_runtime_role_and_broker_options_explicit() ->
     role_init = (ROOT / "scripts/postgres-role-init.sh").read_text(encoding="utf-8")
     assert "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION" in role_init
     assert "\\getenv app_password SPREADFINDER_DB_APP_PASSWORD" in role_init
+    restore = (ROOT / "scripts/restore-test.sh").read_text(encoding="utf-8")
+    assert 'audit_restore_action "restore_test.requested"' in restore
+    assert 'audit_restore_action "restore_test.completed"' in restore
