@@ -18,13 +18,21 @@ fi
 umask 077
 temporary_path="$(mktemp "${target_path}.tmp.XXXXXX")"
 trap 'rm -f -- "$temporary_path"' EXIT
-database_password="$(openssl rand -hex 32)"
+database_admin_password="$(openssl rand -hex 32)"
+database_app_password="$(openssl rand -hex 32)"
 dashboard_token="$(openssl rand -hex 32)"
 {
-  echo "SPREADFINDER_DB_PASSWORD=$database_password"
+  echo "SPREADFINDER_DB_ADMIN_USER=spreadfinder_admin"
+  echo "SPREADFINDER_DB_ADMIN_PASSWORD=$database_admin_password"
+  echo "SPREADFINDER_DB_APP_USER=spreadfinder_app"
+  echo "SPREADFINDER_DB_APP_PASSWORD=$database_app_password"
   echo "SPREADFINDER_DASHBOARD_TOKEN=$dashboard_token"
   echo "SPREADFINDER_EXECUTION_MODE=simulated"
   echo "SPREADFINDER_BROKER_LEVEL=disabled"
+  echo "SPREADFINDER_ALPACA_BASE_URL=https://paper-api.alpaca.markets"
+  echo "SPREADFINDER_ALPACA_ACCOUNT_ID="
+  echo "SPREADFINDER_ALPACA_API_KEY="
+  echo "SPREADFINDER_ALPACA_SECRET_KEY="
   echo "SPREADFINDER_ALLOW_EXTERNAL_PAPER_ORDERS=false"
   echo "SPREADFINDER_PAPER_ACCOUNT_ALLOWLIST_CSV="
   echo "SPREADFINDER_DEPLOYMENT_KILL_SWITCH=true"

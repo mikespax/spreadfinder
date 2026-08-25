@@ -13,6 +13,7 @@ scripts/generate-deployment-env.sh .env
 make compose-validate
 docker compose --env-file .env -p spreadfinder-paper-v2 build
 docker compose --env-file .env -p spreadfinder-paper-v2 up -d db
+docker compose --env-file .env -p spreadfinder-paper-v2 run --rm db-role-init
 docker compose --env-file .env -p spreadfinder-paper-v2 run --rm migrate
 docker compose --env-file .env -p spreadfinder-paper-v2 run --rm api initialize-safety-state
 docker compose --env-file .env -p spreadfinder-paper-v2 up -d
@@ -22,6 +23,33 @@ curl --fail http://127.0.0.1:8766/readyz
 
 The protected bearer token is read from `.env` by the owner or private proxy; do not put
 it in shell history, URLs, screenshots, or reports. PostgreSQL has no published port.
+`db-role-init` is idempotent: it creates or refreshes the non-superuser `spreadfinder_app`
+credential, grants only connect/schema usage and table/sequence DML, and establishes the
+same default privileges for later migrations. Migrations, backup, and restore retain the
+separate bootstrap role; long-running services receive only the application-role URL.
+
+### Existing-volume role split
+
+The original private deployment initialized its volume with bootstrap superuser
+`spreadfinder` and one `SPREADFINDER_DB_PASSWORD`. Do not replace that volume merely to
+rename the role. The env-only conversion below does not access PostgreSQL; it makes the
+new Compose file parseable while retaining the existing bootstrap identity. Immediately
+after conversion, take a verified database backup before role or schema changes:
+
+```bash
+scripts/upgrade-legacy-env-role-split.sh .env --confirm-existing-volume
+docker compose --env-file .env --profile tools -p spreadfinder-paper-v2 config --quiet
+scripts/backup.sh
+docker compose --env-file .env -p spreadfinder-paper-v2 stop api scheduler worker reconciler reporter
+docker compose --env-file .env -p spreadfinder-paper-v2 run --rm db-role-init
+docker compose --env-file .env -p spreadfinder-paper-v2 run --rm migrate
+docker compose --env-file .env -p spreadfinder-paper-v2 up -d api scheduler worker reconciler reporter
+```
+
+The conversion deliberately retains `SPREADFINDER_DB_ADMIN_USER=spreadfinder`, because
+that is the role recorded in the existing PostgreSQL data directory. It generates a new
+application password without printing either password and preserves a mode-0600 rollback
+copy beside `.env`. Confirm readiness before removing that protected rollback copy.
 
 ## Start, stop, and status
 
@@ -42,6 +70,7 @@ commit, run migrations explicitly, then replace application processes:
 ```bash
 scripts/backup.sh
 docker compose --env-file .env -p spreadfinder-paper-v2 build
+docker compose --env-file .env -p spreadfinder-paper-v2 run --rm db-role-init
 docker compose --env-file .env -p spreadfinder-paper-v2 run --rm migrate
 docker compose --env-file .env -p spreadfinder-paper-v2 up -d --no-deps api scheduler worker reconciler reporter
 curl --fail http://127.0.0.1:8766/readyz
@@ -56,12 +85,18 @@ reversible, keep the database at the newer schema and roll forward.
 
 ```bash
 scripts/backup.sh
-SPREADFINDER_ENV_FILE=.env scripts/restore-test.sh /absolute/path/to/spreadfinder-TIMESTAMP.dump
+SPREADFINDER_ENV_FILE=.env \
+SPREADFINDER_RESTORE_TEST_CONFIRM=drop-and-recreate:spreadfinder_restore_test \
+scripts/restore-test.sh /absolute/path/to/spreadfinder-TIMESTAMP.dump
 ```
 
-Backups default to `/root/backups/spreadfinder-paper-v2`. The restore test destroys and
-recreates only `spreadfinder_restore_test`. A successful backup writes a database health
-record used for backup-age reporting.
+Backups default to `/root/backups/spreadfinder-paper-v2`. Before any database command, the
+restore test requires an exact explicit confirmation and verifies the single-file SHA-256
+sidecar identifies the requested dump. It then recreates only the reserved
+`spreadfinder_restore_test` database, verifies Alembic revision `20260825_0002`, checks the
+critical ledger tables and a plausible table count, and removes the test database after
+success. Its exit trap makes a best-effort cleanup after failure. A successful backup
+writes a database health record used for backup-age reporting.
 
 ## Monitoring and recovery
 

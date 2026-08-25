@@ -84,6 +84,16 @@ class Settings(BaseSettings):
     def normalize_alpaca_base_url(cls, value: object) -> object:
         return value.rstrip("/") if isinstance(value, str) else value
 
+    @field_validator("alpaca_account_id", "alpaca_api_key", "alpaca_secret_key", mode="before")
+    @classmethod
+    def normalize_optional_alpaca_values(cls, value: object) -> object:
+        """Treat Compose-safe empty optional values as absent credentials."""
+
+        if isinstance(value, str):
+            normalized = value.strip()
+            return normalized or None
+        return value
+
     def assert_external_paper_order_allowed(
         self, account_id: str, base_url: str, *, risk_reducing: bool = False
     ) -> None:

@@ -5,13 +5,16 @@ x-app: &app
     context: .
   restart: unless-stopped
   environment: &app-env
-    SPREADFINDER_DATABASE_URL: postgresql+psycopg://spreadfinder:${SPREADFINDER_DB_PASSWORD:?set SPREADFINDER_DB_PASSWORD}@db:5432/spreadfinder
-    SPREADFINDER_EXECUTION_MODE: simulated
-    SPREADFINDER_BROKER_LEVEL: disabled
-    SPREADFINDER_ALPACA_BASE_URL: https://paper-api.alpaca.markets
-    SPREADFINDER_ALLOW_EXTERNAL_PAPER_ORDERS: "false"
-    SPREADFINDER_PAPER_ACCOUNT_ALLOWLIST_CSV: ""
-    SPREADFINDER_DEPLOYMENT_KILL_SWITCH: "true"
+    SPREADFINDER_DATABASE_URL: postgresql+psycopg://${SPREADFINDER_DB_APP_USER:-spreadfinder_app}:${SPREADFINDER_DB_APP_PASSWORD:?set SPREADFINDER_DB_APP_PASSWORD}@db:5432/spreadfinder
+    SPREADFINDER_EXECUTION_MODE: ${SPREADFINDER_EXECUTION_MODE:-simulated}
+    SPREADFINDER_BROKER_LEVEL: ${SPREADFINDER_BROKER_LEVEL:-disabled}
+    SPREADFINDER_ALPACA_BASE_URL: ${SPREADFINDER_ALPACA_BASE_URL:-https://paper-api.alpaca.markets}
+    SPREADFINDER_ALPACA_ACCOUNT_ID: ${SPREADFINDER_ALPACA_ACCOUNT_ID:-}
+    SPREADFINDER_ALPACA_API_KEY: ${SPREADFINDER_ALPACA_API_KEY:-}
+    SPREADFINDER_ALPACA_SECRET_KEY: ${SPREADFINDER_ALPACA_SECRET_KEY:-}
+    SPREADFINDER_ALLOW_EXTERNAL_PAPER_ORDERS: ${SPREADFINDER_ALLOW_EXTERNAL_PAPER_ORDERS:-false}
+    SPREADFINDER_PAPER_ACCOUNT_ALLOWLIST_CSV: ${SPREADFINDER_PAPER_ACCOUNT_ALLOWLIST_CSV:-}
+    SPREADFINDER_DEPLOYMENT_KILL_SWITCH: ${SPREADFINDER_DEPLOYMENT_KILL_SWITCH:-true}
     SPREADFINDER_BIND_HOST: 0.0.0.0
     SPREADFINDER_PORT: "8766"
     SPREADFINDER_DASHBOARD_TOKEN: ${SPREADFINDER_DASHBOARD_TOKEN:?set SPREADFINDER_DASHBOARD_TOKEN}
@@ -41,12 +44,16 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: spreadfinder
-      POSTGRES_USER: spreadfinder
-      POSTGRES_PASSWORD: ${SPREADFINDER_DB_PASSWORD:?set SPREADFINDER_DB_PASSWORD}
+      POSTGRES_USER: ${SPREADFINDER_DB_ADMIN_USER:-spreadfinder_admin}
+      POSTGRES_PASSWORD: ${SPREADFINDER_DB_ADMIN_PASSWORD:?set SPREADFINDER_DB_ADMIN_PASSWORD}
     volumes:
       - spreadfinder-db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U spreadfinder -d spreadfinder"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${SPREADFINDER_DB_ADMIN_USER:-spreadfinder_admin} -d spreadfinder",
+        ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -59,11 +66,39 @@ services:
         max-size: 10m
         max-file: "5"
 
+  db-role-init:
+    image: postgres:17.6-alpine
+    restart: "no"
+    profiles: ["tools"]
+    environment:
+      PGHOST: db
+      PGDATABASE: spreadfinder
+      PGUSER: ${SPREADFINDER_DB_ADMIN_USER:-spreadfinder_admin}
+      PGPASSWORD: ${SPREADFINDER_DB_ADMIN_PASSWORD:?set SPREADFINDER_DB_ADMIN_PASSWORD}
+      SPREADFINDER_DB_APP_USER: ${SPREADFINDER_DB_APP_USER:-spreadfinder_app}
+      SPREADFINDER_DB_APP_PASSWORD: ${SPREADFINDER_DB_APP_PASSWORD:?set SPREADFINDER_DB_APP_PASSWORD}
+    command: ["/usr/local/bin/spreadfinder-init-app-role"]
+    volumes:
+      - ./scripts/postgres-role-init.sh:/usr/local/bin/spreadfinder-init-app-role:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [spreadfinder-private]
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+
   migrate:
     <<: *app
     command: ["db-upgrade"]
     restart: "no"
     profiles: ["tools"]
+    environment:
+      <<: *app-env
+      SPREADFINDER_DATABASE_URL: postgresql+psycopg://${SPREADFINDER_DB_ADMIN_USER:-spreadfinder_admin}:${SPREADFINDER_DB_ADMIN_PASSWORD:?set SPREADFINDER_DB_ADMIN_PASSWORD}@db:5432/spreadfinder
 
   api:
     <<: *app

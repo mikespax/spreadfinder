@@ -81,6 +81,7 @@ v2/htmlcov/
 v2/.runtime/
 v2/backups/
 v2/*.env
+v2/.env.before-role-split.*
 
 # Celery
 celerybeat-schedule

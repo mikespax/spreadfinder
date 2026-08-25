@@ -39,9 +39,10 @@ e2e-synthetic:
 	$(UV) run pytest -m e2e -vv
 
 compose-validate:
-	SPREADFINDER_DB_PASSWORD=compose-validation-only \
+	SPREADFINDER_DB_ADMIN_PASSWORD=compose-validation-admin-only \
+	SPREADFINDER_DB_APP_PASSWORD=compose-validation-app-only \
 	SPREADFINDER_DASHBOARD_TOKEN=compose-validation-only \
-	docker compose -p spreadfinder-paper-v2 -f compose.yaml config --quiet
+	docker compose --profile tools -p spreadfinder-paper-v2 -f compose.yaml config --quiet
 
 smoke:
 	./scripts/smoke.sh

@@ -13,6 +13,11 @@ if [[ ! -f "$env_file" ]]; then
   exit 3
 fi
 
+compose_db_admin() {
+  docker compose --env-file "$env_file" -p "$project_name" exec -T db \
+    sh -ceu 'export PGUSER="$POSTGRES_USER"; exec "$@"' sh "$@"
+}
+
 umask 077
 mkdir -p -- "$backup_root"
 chmod 700 "$backup_root"
@@ -21,14 +26,12 @@ output="$backup_root/spreadfinder-$timestamp.dump"
 temporary="$output.partial"
 trap 'rm -f -- "$temporary"' EXIT
 
-docker compose --env-file "$env_file" -p "$project_name" exec -T db \
-  pg_dump --username=spreadfinder --dbname=spreadfinder --format=custom >"$temporary"
+compose_db_admin pg_dump --dbname=spreadfinder --format=custom >"$temporary"
 test -s "$temporary"
 mv -- "$temporary" "$output"
 sha256sum "$output" >"$output.sha256"
 chmod 600 "$output" "$output.sha256"
-docker compose --env-file "$env_file" -p "$project_name" exec -T db \
-  psql --username=spreadfinder --dbname=spreadfinder --set=ON_ERROR_STOP=1 \
+compose_db_admin psql --dbname=spreadfinder --set=ON_ERROR_STOP=1 \
   --command="INSERT INTO provider_health
     (id, provider, checked_at, status, latency_ms, failure_count, details, created_at)
     VALUES (gen_random_uuid(), 'backup', now(), 'healthy', NULL, 0,

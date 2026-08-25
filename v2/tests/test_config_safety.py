@@ -120,3 +120,14 @@ def test_runtime_url_must_equal_configured_paper_url() -> None:
         settings.assert_external_paper_order_allowed(
             "PAPER-1", "https://broker-api.sandbox.alpaca.markets"
         )
+
+
+def test_empty_optional_broker_values_from_compose_are_absent() -> None:
+    settings = Settings(
+        alpaca_account_id=" ",
+        alpaca_api_key="",
+        alpaca_secret_key="   ",
+    )
+    assert settings.alpaca_account_id is None
+    assert settings.alpaca_api_key is None
+    assert settings.alpaca_secret_key is None
