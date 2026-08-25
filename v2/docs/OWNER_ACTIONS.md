@@ -39,3 +39,15 @@ API supports paper trading, defined-risk multi-leg options, combination limits, 
 client IDs, complete order/fill/position/activity retrieval, assignment/expiration events,
 market-data entitlement classification, and access for a Hungary-based owner. Do not use
 unofficial endpoints, browser automation, credentials, or an order canary during that audit.
+
+The preliminary public-doc check on 2026-08-25 found that Robinhood's official developer
+portal documents a Crypto Trading API, while Robinhood support pages separately document
+customer-facing vertical spreads and agent option tools. Those pages do not by themselves
+establish a paper brokerage API, a supported multi-leg options API contract, Hungary access,
+or automation terms. The exact next step is to obtain current official Robinhood brokerage
+API documentation or written support confirmation for those five capabilities. If no
+official paper multi-leg contract exists, Robinhood is ineligible for this experiment.
+
+- Official developer portal: <https://docs.robinhood.com/>
+- Official options strategy builder: <https://robinhood.com/us/en/support/articles/about-the-options-strategy-builder/>
+- Official agent tool overview: <https://robinhood.com/us/en/support/articles/trading-with-your-agent/>

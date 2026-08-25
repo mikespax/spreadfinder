@@ -2,8 +2,8 @@
 
 ## Current phase
 
-Phase 6 — private runtime, dashboard, reports, and deployment assets complete;
-exact-commit localhost deployment and final verification are in progress.
+Phase 6 — complete and privately deployed. Phase 7 is prepared but remains
+owner-gated and unexecuted.
 
 ## Completed
 
@@ -55,6 +55,11 @@ exact-commit localhost deployment and final verification are in progress.
   rollback documentation, and a self-cleaning smoke project.
 - Accepted ADR 0003: external broker selection remains open; Robinhood requires a later
   official, read-only capability audit. No Robinhood implementation was started.
+- Deployed the dedicated Compose project on the VPS with API at `127.0.0.1:8766`,
+  unpublished PostgreSQL, an active deployment kill switch, an active global database
+  kill switch, disabled external broker, empty paper-account allowlist, and no credentials.
+- Verified the production backup checksum and restored 25 tables into the isolated
+  `spreadfinder_restore_test` database. The protected backup files are mode 0600.
 
 ## Commit hashes
 
@@ -66,7 +71,9 @@ exact-commit localhost deployment and final verification are in progress.
 - Phase 4: `b3735876d5cb0e70ff59ba981eef9f5982fa03c1`
 - Phase 5: `2c444ed19a3e14dd322ec509d0565029ecdb6d31`
 - Dashboard and reports: `2ee6bde`
-- Phase 6 runtime/deployment: recorded after this coherent commit.
+- Phase 6 runtime/deployment: `cee5c22d43277726860358e8ed037ecadcb0e4c9`
+- Fail-closed deployment initialization: `bbb0d9a4954e8a77c54ff3e99e2dc4815ab66d8b`
+- Healthy private deployment configuration: `29eeb9a6276de9a11e558ad0fdf1f91e79bac2d5`
 
 ## Verification commands
 
@@ -92,6 +99,8 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 - The ordinary suite has one non-failing upstream Starlette/httpx TestClient deprecation warning.
 - Confidence intervals and market-regime labels require a larger frozen paper dataset.
 - Host root usage reached 79% after the Compose build; monitoring warns at 85%.
+- The deployed experiment contains no real events, signals, orders, fills, or positions;
+  it cannot run the paper experiment until eligible external event and market data exist.
 
 ## External blockers
 
@@ -113,6 +122,8 @@ sha256sum /options/static/styles.css /options/watchlist.csv
 
 ## Next exact action
 
-Commit the verified Phase 6 runtime/deployment slice, generate a protected untracked
-deployment environment, deploy that exact commit on `127.0.0.1:8766`, verify health,
-auth, services, backups, disk, legacy hashes, and secret scan, then stop before Phase 7.
+Keep Phase 7 disabled. The next implementation task is a read-only external capability
+audit: compare official Alpaca and Robinhood paper/options automation contracts and a
+licensed confirmed-earnings plus real-time options feed. Do not use credentials or private
+endpoints. Select an adapter only after official paper, multi-leg, activity, entitlement,
+and Hungary-access facts are verified.

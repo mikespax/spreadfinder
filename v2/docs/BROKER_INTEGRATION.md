@@ -10,6 +10,11 @@ account allowlist, deployment kill switch, permit expiry, event, quote, feed,
 reconciliation, database kill-switch, connectivity, account status, and options
 level gates.
 
+This adapter is optional and is not the selected final broker. Domain types, order and
+position ledgers, reconciliation, risk policy, P&L, jobs, and reports depend only on the
+provider-neutral broker contract. ADR 0003 leaves external broker selection open and puts
+Robinhood behind a separate official-capability audit.
+
 Credentials do not change the operational level. Only the standard
 `https://paper-api.alpaca.markets` Trading API is implemented for reads and
 paper mutations. All other origins, including Alpaca's separately documented
